@@ -1,0 +1,4962 @@
+{
+  "schema": 1,
+  "source_sha256": "78bf605db6fe9c60577d16aa5d7a6faf69384ff0500b9e4e3c6d32fb348907c1",
+  "pydantic_version": "2.13.5",
+  "mcp_version": "2.2.0",
+  "records_sha256": "2cc461c4721250a8438a6a55ede56faf905f7b864794738338a092ef584d4b87",
+  "tools": {
+    "asc_ping": {
+      "description": "Report server, engine, path-scope, and pagination configuration.",
+      "parameters": {
+        "properties": {},
+        "title": "asc_pingArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_signing_inventory": {
+      "description": "Inventory v1/v2/v3/v3.1 signing containers and certificate fingerprints.\n\nContainer presence is independent of cryptographic validity. APK digests, signatures,\ntrust, rotation lineage and v4 sidecars remain unverified. Malformed containers produce\nexplicit diagnostics. v1 certificates are a PKCS7 bag, not resolved signer identities.",
+      "parameters": {
+        "properties": {
+          "apk_path": {
+            "description": "APK path within configured allowed roots",
+            "title": "Apk Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "apk_path"
+        ],
+        "title": "asc_signing_inventoryArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_inspect_artifact": {
+      "description": "Inspect container capabilities before selecting a DEX analysis workflow.\n\nJVM classes and nested APK splits are inventory-only. First-level JAR class names\nare included. compare_to compares JVM identities; DEX declarations use session diff.\nAAB selects base, an exact module, an explicit list or * for all modules.\nNested APKs are not reconstructed.\ninclude_summary describes the input artifact, including when compare_to is set.\nManifest diagnostics are separate from inventory status. AAB module manifest headers\nsupport AAPT2 protobuf XML without resolving external resource values.",
+      "parameters": {
+        "properties": {
+          "artifact_path": {
+            "description": "APK/JAR/AAR/AAB/APKS/XAPK/ZIP path within allowed roots",
+            "title": "Artifact Path",
+            "type": "string"
+          },
+          "module": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "AAB exact module, 1-100 distinct names, or * for all; omitted selects base",
+            "title": "Module"
+          },
+          "max_uncompressed_bytes": {
+            "default": 134217728,
+            "description": "Nested JAR and optional manifest byte budget; input limit applies",
+            "maximum": 2147483648,
+            "minimum": 1,
+            "title": "Max Uncompressed Bytes",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based offset in sorted capability entries",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Entry page size, server-capped",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "compare_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional newer artifact for JVM class inventory comparison",
+            "title": "Compare To"
+          },
+          "class_query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Case-insensitive literal substring of JVM class names",
+            "title": "Class Query"
+          },
+          "class_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "JVM class prefix in dotted or Dalvik form",
+            "title": "Class Prefix"
+          },
+          "include_summary": {
+            "default": false,
+            "description": "Include compact manifest header, entry count and native ABI inventory",
+            "title": "Include Summary",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "artifact_path"
+        ],
+        "title": "asc_inspect_artifactArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_open_artifact_session": {
+      "description": "Snapshot selected direct DEX into an immutable reusable session with container hashes.\n\nDirect DEX at arbitrary archive paths, AAR classes.jar DEX and selected AAB modules\nare supported. Pure JVM\nclasses and nested split APKs stay inventory-only. Duplicate classes are rejected.\nQuery and close the resulting ID with the existing DEX session tools.",
+      "parameters": {
+        "properties": {
+          "artifact_path": {
+            "description": "APK/JAR/AAR/AAB/APKS/XAPK/ZIP input within allowed roots",
+            "title": "Artifact Path",
+            "type": "string"
+          },
+          "module": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "AAB exact module, 1-100 distinct names, or * for all; omitted selects base",
+            "title": "Module"
+          },
+          "max_uncompressed_bytes": {
+            "default": 134217728,
+            "description": "Expanded JAR/DEX bytes; disk reservation scales with this budget",
+            "maximum": 2147483648,
+            "minimum": 1,
+            "title": "Max Uncompressed Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "artifact_path"
+        ],
+        "title": "asc_open_artifact_sessionArguments",
+        "type": "object"
+      },
+      "context_kwarg": "ctx",
+      "is_async": false
+    },
+    "asc_diff_dex_sessions": {
+      "description": "Compare immutable DEX revisions and return full descriptors and source hashes.\n\nDeclaration comparison remains the default. Method instruction mode normalizes pool\nreferences, static call-site and method-handle definitions, and exception tables.\nDeclaration attribute mode compares flags, inheritance, annotations and encoded\nstatic initial values without decoding instructions. Debug info and runtime behavior\nare outside scope. Method locations\ncompares one exact method and pages changed spans, frame and exception regions.\nWhole-revision identity, attribute and instruction inventories use bounded temporary\ndisk storage.",
+      "parameters": {
+        "properties": {
+          "old_session_id": {
+            "description": "Open immutable baseline session ID",
+            "title": "Old Session Id",
+            "type": "string"
+          },
+          "new_session_id": {
+            "description": "Open immutable candidate revision session ID",
+            "title": "New Session Id",
+            "type": "string"
+          },
+          "kind": {
+            "default": "all",
+            "description": "Declaration kind; method modes accept all or method",
+            "enum": [
+              "all",
+              "class",
+              "method",
+              "field"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "change": {
+            "default": "all",
+            "description": "Modified requires metadata mode; indeterminate is instruction-only",
+            "enum": [
+              "all",
+              "added",
+              "removed",
+              "modified",
+              "indeterminate"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based offset in difference rows, not a DEX offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Difference page size, server-capped",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "comparison": {
+            "default": "declarations",
+            "description": "Compare identities, attributes, method code, or exact code locations",
+            "enum": [
+              "declarations",
+              "declaration_attributes",
+              "method_instructions",
+              "method_locations"
+            ],
+            "title": "Comparison",
+            "type": "string"
+          },
+          "method_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Full DEX descriptor, required only for method_locations",
+            "title": "Method Descriptor"
+          }
+        },
+        "required": [
+          "old_session_id",
+          "new_session_id"
+        ],
+        "title": "asc_diff_dex_sessionsArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_secret_candidates": {
+      "description": "Find redacted candidate secrets in DEX strings with exact pool indices and fingerprints.\n\nUses native DEX string pools without Java.\nValues are redacted unless include_values=true.\nCandidate validity and instruction use sites remain untested. The default stays redacted;\nany requested value that cannot fit inline keeps its exact pool range and an omission code.\nFollow next_offset to read every candidate. Total scanned strings remain capped at 2M.\nAssets, native code, runtime values and arbitrary encodings are outside this scan.",
+      "parameters": {
+        "properties": {
+          "session_id": {
+            "description": "Open immutable DEX or artifact session ID",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "pattern": {
+            "default": "all",
+            "description": "Fixed candidate pattern family, not arbitrary regex",
+            "enum": [
+              "all",
+              "aws_access_key_id",
+              "github_classic_token",
+              "google_api_key",
+              "private_key_marker",
+              "credential_assignment",
+              "jwt_like"
+            ],
+            "title": "Pattern",
+            "type": "string"
+          },
+          "include_values": {
+            "default": false,
+            "description": "Explicit opt-in to return sensitive matched candidate values",
+            "title": "Include Values",
+            "type": "boolean"
+          },
+          "max_scan_bytes": {
+            "default": 67108864,
+            "description": "Cumulative decoded UTF-8 string-pool byte budget",
+            "maximum": 268435456,
+            "minimum": 1,
+            "title": "Max Scan Bytes",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based candidate offset in DEX/string/pattern order",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Redacted candidate page size, server-capped",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "asc_secret_candidatesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_apk_info": {
+      "description": "Inspect APK size, SHA-256, manifest presence, and top-level DEX entries.",
+      "parameters": {
+        "properties": {
+          "apk_path": {
+            "description": "APK file path within configured allowed roots",
+            "title": "Apk Path",
+            "type": "string"
+          },
+          "include_sha256": {
+            "default": true,
+            "description": "Compute a full input SHA-256 when true",
+            "title": "Include Sha256",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "apk_path"
+        ],
+        "title": "asc_apk_infoArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_list_apk_entries": {
+      "description": "List archive contents or a standalone DEX file without extracting files.\n\nSHA-256 binds this page to the input. Standalone DEX entries use the original basename\nand bytes, without code validation or ZIP CRC metadata. Archive CRCs are declarations.\nNative rows are an archive inventory, not ELF analysis. Follow next_offset for more.",
+      "parameters": {
+        "properties": {
+          "apk_path": {
+            "description": "Archive or standalone DEX path within allowed roots",
+            "title": "Apk Path",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "manifest",
+                  "resource",
+                  "asset",
+                  "native",
+                  "dex",
+                  "metadata",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Entry category; omit for all file entries",
+            "title": "Kind"
+          },
+          "prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Case-sensitive literal ZIP path prefix",
+            "title": "Prefix"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based offset in sorted filtered entries",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Page size, capped by server limits",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "apk_path"
+        ],
+        "title": "asc_list_apk_entriesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_read_apk_entry": {
+      "description": "Read bounded entry bytes as UTF-8 or base64, with input hash and entry provenance.\n\nBinary XML decoding and returned-content truncation are separate statuses. Partial raw\nreads do not verify CRC. Resource IDs are not resolved; no filesystem extraction occurs.\nStandalone DEX bytes remain original, including 041 headers; code validation is separate.",
+      "parameters": {
+        "properties": {
+          "apk_path": {
+            "description": "Archive or standalone DEX path within allowed roots",
+            "title": "Apk Path",
+            "type": "string"
+          },
+          "entry_path": {
+            "description": "Exact entry path or standalone DEX basename from inventory",
+            "title": "Entry Path",
+            "type": "string"
+          },
+          "max_bytes": {
+            "default": 16384,
+            "description": "Maximum returned content bytes before encoding",
+            "maximum": 131072,
+            "minimum": 1,
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "decode_xml": {
+            "default": true,
+            "description": "Decode complete XML entries up to 4 MiB; false reads raw bytes",
+            "title": "Decode Xml",
+            "type": "boolean"
+          },
+          "byte_offset": {
+            "default": 0,
+            "description": "Byte offset in raw or fully decoded content; follow next_byte_offset",
+            "minimum": 0,
+            "title": "Byte Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "apk_path",
+          "entry_path"
+        ],
+        "title": "asc_read_apk_entryArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_manifest_summary": {
+      "description": "Read structured Manifest components, filters, metadata and permission inheritance.\n\nRaw declarations are preserved separately. Unspecified exported defaults and resource\nvalues remain unresolved. Provider path rules and URI grants need separate review;\npermission inheritance is static triage, not a runtime accessibility or vulnerability test.",
+      "parameters": {
+        "properties": {
+          "apk_path": {
+            "description": "APK path within the configured allowed roots",
+            "title": "Apk Path",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based component offset in manifest order",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Component page size, server-capped",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "apk_path"
+        ],
+        "title": "asc_manifest_summaryArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_get_manifest": {
+      "description": "Decode AndroidManifest.xml and return a bounded page of XML lines.",
+      "parameters": {
+        "properties": {
+          "apk_path": {
+            "description": "APK file path within configured allowed roots",
+            "title": "Apk Path",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result offset; graph traversal requires zero",
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 500,
+            "description": "Maximum result page size in rows or source lines, server-capped",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "backend": {
+            "default": "droidasc",
+            "description": "Engine; rust_asc is opt-in and reports unverified coverage",
+            "enum": [
+              "droidasc",
+              "rust_asc"
+            ],
+            "title": "Backend",
+            "type": "string"
+          }
+        },
+        "required": [
+          "apk_path"
+        ],
+        "title": "asc_get_manifestArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_list_classes": {
+      "description": "List class descriptors, optionally filtered by package or class prefix.",
+      "parameters": {
+        "properties": {
+          "apk_path": {
+            "description": "APK file path within configured allowed roots",
+            "title": "Apk Path",
+            "type": "string"
+          },
+          "prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Literal class/package prefix, case-sensitive",
+            "title": "Prefix"
+          },
+          "threads": {
+            "default": 8,
+            "description": "Positive ASC worker count; requested values above 32 are capped",
+            "title": "Threads",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result offset; graph traversal requires zero",
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum result page size in rows or source lines, server-capped",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "backend": {
+            "default": "droidasc",
+            "description": "Engine; rust_asc is opt-in and reports unverified coverage",
+            "enum": [
+              "droidasc",
+              "rust_asc"
+            ],
+            "title": "Backend",
+            "type": "string"
+          }
+        },
+        "required": [
+          "apk_path"
+        ],
+        "title": "asc_list_classesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_get_class_source": {
+      "description": "Locate and decompile one class, returning a bounded page of source lines.",
+      "parameters": {
+        "properties": {
+          "apk_path": {
+            "description": "APK file path within configured allowed roots",
+            "title": "Apk Path",
+            "type": "string"
+          },
+          "class_name": {
+            "description": "Exact class descriptor or Java dotted class name",
+            "title": "Class Name",
+            "type": "string"
+          },
+          "threads": {
+            "default": 8,
+            "description": "Positive ASC worker count; requested values above 32 are capped",
+            "title": "Threads",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result offset; graph traversal requires zero",
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 500,
+            "description": "Maximum result page size in rows or source lines, server-capped",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "backend": {
+            "default": "droidasc",
+            "description": "Engine; rust_asc is opt-in and reports unverified coverage",
+            "enum": [
+              "droidasc",
+              "rust_asc"
+            ],
+            "title": "Backend",
+            "type": "string"
+          }
+        },
+        "required": [
+          "apk_path",
+          "class_name"
+        ],
+        "title": "asc_get_class_sourceArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_find_refs": {
+      "description": "Find cross-DEX references or direct subclasses/interface implementors.\n\nextends/impl use an exact class in value and return direct declarations only.\nOptional rust_asc supports string/type/method/field only and has unverified coverage.",
+      "parameters": {
+        "properties": {
+          "apk_path": {
+            "description": "APK file path within configured allowed roots",
+            "title": "Apk Path",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Reference category; search_members accepts method or field only",
+            "enum": [
+              "string",
+              "type",
+              "method",
+              "field",
+              "extends",
+              "impl"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Literal value (classes: Dalvik or dotted); exact extends/impl parent",
+            "title": "Value"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact owner class; for legacy fuzzy references, a literal owner substring",
+            "title": "Class Name"
+          },
+          "fuzzy_class": {
+            "default": false,
+            "description": "Legacy owner substring matching; exact member tools require false",
+            "title": "Fuzzy Class",
+            "type": "boolean"
+          },
+          "threads": {
+            "default": 8,
+            "description": "Positive ASC worker count; requested values above 32 are capped",
+            "title": "Threads",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result offset; graph traversal requires zero",
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum result page size in rows or source lines, server-capped",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "backend": {
+            "default": "droidasc",
+            "description": "Engine; rust_asc is opt-in and reports unverified coverage",
+            "enum": [
+              "droidasc",
+              "rust_asc"
+            ],
+            "title": "Backend",
+            "type": "string"
+          }
+        },
+        "required": [
+          "apk_path",
+          "kind"
+        ],
+        "title": "asc_find_refsArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_analyze_dex": {
+      "description": "Analyze 1-64 standard DEX files with source hashes and per-DEX provenance.\n\nReturns status=ok, error, or not_applicable. Errors carry a diagnostic code;\nduplicate class definitions are rejected. Manifest is not applicable to DEX.\nCoverage is limited to supplied files; this tool does not unpack applications.\nNative instruction/declaration queries need no JVM; Smali uses ASC.\nsource_format=pseudocode uses ASC; baksmali uses Smali/JDK. DEX Java is unavailable.\nfind_method_refs/get_method_calls return declared instruction targets, not runtime dispatch.\nUse a full method_descriptor, e.g. Lpkg/C;->name(I)Ljava/lang/String;.\nOr supply exact class_name and method_name for a declared method; target_descriptor\noptionally selects its prototype. Ambiguous names fail without choosing an overload.\nFor find_method_refs, exact owner/name/prototype also matches external invoke operands.\nfind_field_refs requires field_descriptor (Lpkg/C;->name:I).\nfield_access filters reads/writes; inheritance and reflective accesses are not resolved.\nfind_type_refs reports static type relations. type_relation=operand selects explicit\ninstruction type operands without an index; type_match optionally selects substrings.\nbuild_xref_index builds a bounded complete static index; one-shot indexes are temporary.\nget_call_graph uses bounded frontiers or an index for multi-hop static exploration.\nGraph depth/node/edge/byte boundaries and unresolved dynamic sites are explicit.\nsearch_members scans declarations without building an index; kind=method/field.\nfind_string_refs accepts a literal value and returns const-string/jumbo use sites.\nvalue is a case-sensitive literal substring of the full descriptor, not regex.\nclass_name restricts exact owner. search_strings scans DEX string-pool values\nusing a case-sensitive literal value, not instruction use sites.\nsource_format=auto uses ASC exact-method Smali without Java;\nsource_format=pseudocode uses ASC; baksmali uses Smali/JDK. DEX Java is unavailable.\njava never silently falls back, smali always disassembles that exact method.",
+      "parameters": {
+        "properties": {
+          "dex_paths": {
+            "description": "Ordered standard DEX file paths; combined bytes are server-bounded",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Dex Paths",
+            "type": "array"
+          },
+          "operation": {
+            "default": "info",
+            "description": "Static DEX operation; method selection preserves exact overload identity",
+            "enum": [
+              "info",
+              "list_classes",
+              "get_class_source",
+              "find_refs",
+              "get_manifest",
+              "list_methods",
+              "get_method_source",
+              "find_method_refs",
+              "get_method_calls",
+              "get_call_graph",
+              "find_field_refs",
+              "find_string_refs",
+              "search_refs",
+              "find_type_refs",
+              "build_xref_index",
+              "search_members",
+              "search_strings",
+              "search_classes",
+              "get_class_outline",
+              "get_class_hierarchy",
+              "get_method_relationships",
+              "get_declaration_metadata",
+              "find_annotation_declarations",
+              "get_string_constants",
+              "search_method_bodies",
+              "disassemble_method",
+              "get_class_source_metadata"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Literal class/package prefix, case-sensitive",
+            "title": "Prefix"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact owner class; for legacy fuzzy references, a literal owner substring",
+            "title": "Class Name"
+          },
+          "method_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Full method identity: Lpkg/C;->name(args)return; preserves overloads",
+            "title": "Method Descriptor"
+          },
+          "method_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact declared method name with class_name, instead of method_descriptor; overloads require target_descriptor",
+            "title": "Method Name"
+          },
+          "field_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Full field identity: Lpkg/C;->name:type",
+            "title": "Field Descriptor"
+          },
+          "field_access": {
+            "default": "all",
+            "description": "Instruction field-access filter, for find_field_refs",
+            "enum": [
+              "all",
+              "read",
+              "write"
+            ],
+            "title": "Field Access",
+            "type": "string"
+          },
+          "type_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "DEX type including array dimensions; operand scope also accepts dotted names or literal substrings",
+            "title": "Type Descriptor"
+          },
+          "type_relation": {
+            "default": "all",
+            "description": "operand selects explicit type operands without an index; instruction includes member types and catches",
+            "enum": [
+              "all",
+              "instruction",
+              "declaration",
+              "annotation",
+              "operand"
+            ],
+            "title": "Type Relation",
+            "type": "string"
+          },
+          "type_match": {
+            "default": "exact",
+            "description": "Exact or literal substring matching; regex searches raw Dalvik descriptors. Substring and regex require type_relation=operand.",
+            "enum": [
+              "exact",
+              "substring",
+              "regex"
+            ],
+            "title": "Type Match",
+            "type": "string"
+          },
+          "source_format": {
+            "default": "auto",
+            "description": "ASC Smali by default; pseudocode via ASC; baksmali via JDK",
+            "enum": [
+              "auto",
+              "java",
+              "smali",
+              "baksmali",
+              "pseudocode"
+            ],
+            "title": "Source Format",
+            "type": "string"
+          },
+          "debug_info": {
+            "default": false,
+            "description": "Include debug lines/locals for explicit smali or baksmali",
+            "title": "Debug Info",
+            "type": "boolean"
+          },
+          "kind": {
+            "default": "string",
+            "description": "Reference category; search_members accepts method or field only",
+            "enum": [
+              "string",
+              "type",
+              "method",
+              "field",
+              "extends",
+              "impl"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Literal value (classes: Dalvik or dotted); exact extends/impl parent",
+            "title": "Value"
+          },
+          "case_sensitive": {
+            "default": true,
+            "description": "Literal discovery matching case; false ignores case",
+            "title": "Case Sensitive",
+            "type": "boolean"
+          },
+          "member_match": {
+            "default": "descriptor",
+            "description": "Literal identity or name; search_members and search_refs also accept exact_name, and search_refs accepts prototype",
+            "enum": [
+              "descriptor",
+              "name",
+              "exact_name",
+              "prototype"
+            ],
+            "title": "Member Match",
+            "type": "string"
+          },
+          "target_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact prototype for method_name selection; search_refs prototype or field-type filter",
+            "title": "Target Descriptor"
+          },
+          "fuzzy_class": {
+            "default": false,
+            "description": "Legacy owner substring matching; exact member tools require false",
+            "title": "Fuzzy Class",
+            "type": "boolean"
+          },
+          "threads": {
+            "default": 8,
+            "description": "Positive ASC worker count; requested values above 32 are capped",
+            "title": "Threads",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result offset; graph traversal requires zero",
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum result page size in rows or source lines, server-capped",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "direction": {
+            "default": "both",
+            "description": "Graph direction; edges retain caller-to-callee orientation.",
+            "enum": [
+              "incoming",
+              "outgoing",
+              "both"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "depth": {
+            "default": 2,
+            "description": "Graph hop bound; bounded frontiers or an on-demand calls-only index.",
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Depth",
+            "type": "integer"
+          },
+          "max_nodes": {
+            "default": 200,
+            "description": "Call-graph node budget including the root.",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Max Nodes",
+            "type": "integer"
+          },
+          "max_edges": {
+            "default": 500,
+            "description": "Graph call-site budget; repeated calls remain separate edges.",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Max Edges",
+            "type": "integer"
+          },
+          "payload_at": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Code-unit offset of a payload, call site, or method handle",
+            "title": "Payload At"
+          },
+          "body_search_scope": {
+            "default": "instruction",
+            "description": "Search instruction text or decoded invoke-custom values",
+            "enum": [
+              "instruction",
+              "call_site"
+            ],
+            "title": "Body Search Scope",
+            "type": "string"
+          },
+          "graph_format": {
+            "default": "bounded",
+            "description": "One bounded graph, pageable direct edges, or pageable dynamic sites",
+            "enum": [
+              "bounded",
+              "paged",
+              "dynamic"
+            ],
+            "title": "Graph Format",
+            "type": "string"
+          },
+          "hierarchy_view": {
+            "default": "direct",
+            "description": "Existing hierarchy or add transitive supertypes and DEX enclosure",
+            "enum": [
+              "direct",
+              "navigation"
+            ],
+            "title": "Hierarchy View",
+            "type": "string"
+          },
+          "annotation_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact DEX annotation class descriptor or dotted class name",
+            "title": "Annotation Type"
+          },
+          "declaration_kind": {
+            "default": "all",
+            "description": "Declaration scope for directly attached annotations",
+            "enum": [
+              "all",
+              "class",
+              "field",
+              "method",
+              "parameter"
+            ],
+            "title": "Declaration Kind",
+            "type": "string"
+          },
+          "visibility": {
+            "default": "all",
+            "description": "Encoded DEX annotation visibility",
+            "enum": [
+              "all",
+              "build",
+              "runtime",
+              "system"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dex_paths"
+        ],
+        "title": "asc_analyze_dexArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_open_dex_session": {
+      "description": "Validate and snapshot DEX inputs once; return an immutable hash-bound session.\n\nReuses the validated bundle, not a resident engine. Idle sessions expire and may\nbe evicted at capacity. Source file changes require opening a new session.",
+      "parameters": {
+        "properties": {
+          "dex_paths": {
+            "description": "Ordered standard DEX file paths; combined bytes are server-bounded",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Dex Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dex_paths"
+        ],
+        "title": "asc_open_dex_sessionArguments",
+        "type": "object"
+      },
+      "context_kwarg": "ctx",
+      "is_async": false
+    },
+    "asc_close_dex_session": {
+      "description": "Close a DEX session; active queries finish before its stored files are removed.",
+      "parameters": {
+        "properties": {
+          "session_id": {
+            "description": "Immutable open DEX session ID returned by an open tool",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "asc_close_dex_sessionArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "asc_query_dex_session": {
+      "description": "Query an immutable DEX session in a supervised worker, with original provenance.\n\nNative instruction/declaration queries need no JVM; Smali uses ASC.\nsearch_refs combines literal owner/name/prototype filters without global preprocessing.\nfind_string_refs accepts a literal value or a dex_entry/string_index and returns\nconst-string/jumbo use sites. include_string_values=false omits raw strings.\ntarget_descriptor optionally filters exact prototypes/field types.\nfind_method_refs/get_method_calls return declared instruction targets, not runtime dispatch.\nmethod_descriptor is the full DEX class->name(args)return identity.\nOr supply exact class_name and method_name for a declared method; target_descriptor\noptionally selects its prototype. Ambiguous names fail without choosing an overload.\nFor find_method_refs, exact owner/name/prototype also matches external invoke operands.\nfind_field_refs requires field_descriptor (Lpkg/C;->name:I).\nfield_access filters reads/writes; inheritance and reflective accesses are not resolved.\nbuild_xref_index persists an atomic static index for this session's lifetime.\nget_call_graph uses bounded frontiers or an index for multi-hop static exploration.\nInspect truncation_reasons and unresolved_sites; graph edges are declared operands.\nAn optional configured durable cache restores matching indexes across server restarts.\nfind_type_refs with type_relation=operand scans explicit type operands without an index,\nusing exact or literal substring type_match. Other type scopes build/reuse the index.\ninstruction includes member-type and catch relations; exact matching preserves arrays.\nsearch_members scans declarations or reuses an existing index; kind=method/field.\nvalue is a case-sensitive literal substring of the full descriptor, not regex.\nclass_name restricts exact owner. search_strings scans DEX string-pool values\nusing a case-sensitive literal value, not instruction use sites.\nIdentical discovery and non-indexed reference pages reuse a bounded session cache.\nReference pages can stop at the byte budget before limit; continue with next_offset.\nreference_format=grouped returns groups with matches/evidence for instruction references.\nIn grouped format limit counts caller groups; total/offset/returned_sites count sites.\nContinue with next_cursor and identical selectors; a large caller may span pages.\nsource_format=auto uses ASC exact-method Smali.\nsource_format=pseudocode uses ASC; baksmali uses Smali/JDK. DEX Java is unavailable.",
+      "parameters": {
+        "properties": {
+          "session_id": {
+            "description": "Immutable open DEX session ID returned by an open tool",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "reference_format": {
+            "default": "flat",
+            "description": "Reference rows or caller groups with complete evidence; default flat",
+            "enum": [
+              "flat",
+              "grouped"
+            ],
+            "title": "Reference Format",
+            "type": "string"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Grouped next_cursor for the same session/query; leave offset at zero",
+            "title": "Cursor"
+          },
+          "operation": {
+            "default": "info",
+            "description": "Session operation; graph frontiers and type indexes run on demand",
+            "enum": [
+              "info",
+              "list_classes",
+              "get_class_source",
+              "find_refs",
+              "get_manifest",
+              "list_methods",
+              "get_method_source",
+              "find_method_refs",
+              "get_method_calls",
+              "get_call_graph",
+              "find_field_refs",
+              "find_string_refs",
+              "search_refs",
+              "find_type_refs",
+              "build_xref_index",
+              "search_members",
+              "search_strings",
+              "search_classes",
+              "get_class_outline",
+              "get_class_hierarchy",
+              "get_method_relationships",
+              "get_declaration_metadata",
+              "find_annotation_declarations",
+              "get_string_constants",
+              "search_method_bodies",
+              "disassemble_method",
+              "get_class_source_metadata"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Literal class/package prefix, case-sensitive",
+            "title": "Prefix"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact owner class; for legacy fuzzy references, a literal owner substring",
+            "title": "Class Name"
+          },
+          "method_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Full method identity: Lpkg/C;->name(args)return; preserves overloads",
+            "title": "Method Descriptor"
+          },
+          "method_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact declared method name with class_name, instead of method_descriptor; overloads require target_descriptor",
+            "title": "Method Name"
+          },
+          "field_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Full field identity: Lpkg/C;->name:type",
+            "title": "Field Descriptor"
+          },
+          "field_access": {
+            "default": "all",
+            "description": "Instruction field-access filter, for find_field_refs",
+            "enum": [
+              "all",
+              "read",
+              "write"
+            ],
+            "title": "Field Access",
+            "type": "string"
+          },
+          "type_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "DEX type including array dimensions; operand scope also accepts dotted names or literal substrings",
+            "title": "Type Descriptor"
+          },
+          "type_relation": {
+            "default": "all",
+            "description": "operand selects explicit type operands without an index; instruction includes member types and catches",
+            "enum": [
+              "all",
+              "instruction",
+              "declaration",
+              "annotation",
+              "operand"
+            ],
+            "title": "Type Relation",
+            "type": "string"
+          },
+          "type_match": {
+            "default": "exact",
+            "description": "Exact or literal substring matching; regex searches raw Dalvik descriptors. Substring and regex require type_relation=operand.",
+            "enum": [
+              "exact",
+              "substring",
+              "regex"
+            ],
+            "title": "Type Match",
+            "type": "string"
+          },
+          "source_format": {
+            "default": "auto",
+            "description": "ASC Smali by default; pseudocode via ASC; baksmali via JDK",
+            "enum": [
+              "auto",
+              "java",
+              "smali",
+              "baksmali",
+              "pseudocode"
+            ],
+            "title": "Source Format",
+            "type": "string"
+          },
+          "debug_info": {
+            "default": false,
+            "description": "Include debug lines/locals for explicit smali or baksmali",
+            "title": "Debug Info",
+            "type": "boolean"
+          },
+          "kind": {
+            "default": "string",
+            "description": "Reference category; search_members accepts method or field only",
+            "enum": [
+              "string",
+              "type",
+              "method",
+              "field",
+              "extends",
+              "impl"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Literal value (classes: Dalvik or dotted); exact extends/impl parent",
+            "title": "Value"
+          },
+          "case_sensitive": {
+            "default": true,
+            "description": "Literal discovery matching case; false ignores case",
+            "title": "Case Sensitive",
+            "type": "boolean"
+          },
+          "member_match": {
+            "default": "descriptor",
+            "description": "Literal identity or name; search_members and search_refs also accept exact_name, and search_refs accepts prototype",
+            "enum": [
+              "descriptor",
+              "name",
+              "exact_name",
+              "prototype"
+            ],
+            "title": "Member Match",
+            "type": "string"
+          },
+          "target_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact prototype for method_name selection; search_refs prototype or field-type filter",
+            "title": "Target Descriptor"
+          },
+          "fuzzy_class": {
+            "default": false,
+            "description": "Legacy owner substring matching; exact member tools require false",
+            "title": "Fuzzy Class",
+            "type": "boolean"
+          },
+          "threads": {
+            "default": 8,
+            "description": "Positive ASC worker count; requested values above 32 are capped",
+            "title": "Threads",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result offset; graph traversal requires zero",
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum result page size in rows or source lines, server-capped",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "direction": {
+            "default": "both",
+            "description": "Graph direction; edges retain caller-to-callee orientation.",
+            "enum": [
+              "incoming",
+              "outgoing",
+              "both"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "depth": {
+            "default": 2,
+            "description": "Hop bound; bounded frontiers or an on-demand calls-only index.",
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Depth",
+            "type": "integer"
+          },
+          "max_nodes": {
+            "default": 200,
+            "description": "Call-graph node budget including the root.",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Max Nodes",
+            "type": "integer"
+          },
+          "max_edges": {
+            "default": 500,
+            "description": "Graph call-site budget; repeated calls remain separate edges.",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Max Edges",
+            "type": "integer"
+          },
+          "payload_at": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Code-unit offset of a payload, call site, or method handle",
+            "title": "Payload At"
+          },
+          "body_search_scope": {
+            "default": "instruction",
+            "description": "Search instruction text or decoded invoke-custom values",
+            "enum": [
+              "instruction",
+              "call_site"
+            ],
+            "title": "Body Search Scope",
+            "type": "string"
+          },
+          "graph_format": {
+            "default": "bounded",
+            "description": "One bounded graph, pageable direct edges, or pageable dynamic sites",
+            "enum": [
+              "bounded",
+              "paged",
+              "dynamic"
+            ],
+            "title": "Graph Format",
+            "type": "string"
+          },
+          "dex_entry": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact DEX entry for string references",
+            "title": "Dex Entry"
+          },
+          "hierarchy_view": {
+            "default": "direct",
+            "description": "Existing hierarchy or add transitive supertypes and DEX enclosure",
+            "enum": [
+              "direct",
+              "navigation"
+            ],
+            "title": "Hierarchy View",
+            "type": "string"
+          },
+          "annotation_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact DEX annotation class descriptor or dotted class name",
+            "title": "Annotation Type"
+          },
+          "declaration_kind": {
+            "default": "all",
+            "description": "Declaration scope for directly attached annotations",
+            "enum": [
+              "all",
+              "class",
+              "field",
+              "method",
+              "parameter"
+            ],
+            "title": "Declaration Kind",
+            "type": "string"
+          },
+          "visibility": {
+            "default": "all",
+            "description": "Encoded DEX annotation visibility",
+            "enum": [
+              "all",
+              "build",
+              "runtime",
+              "system"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          },
+          "string_index": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact string pool index; pair with dex_entry",
+            "title": "String Index"
+          },
+          "include_string_values": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "For find_string_refs; false returns sites only",
+            "title": "Include String Values"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "asc_query_dex_sessionArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "load_artifact": {
+      "description": "Open an immutable artifact handle; DEX preparation starts on the first code query.",
+      "parameters": {
+        "properties": {
+          "path": {
+            "description": "APK, DEX, JAR or Android archive path",
+            "title": "Path",
+            "type": "string"
+          },
+          "max_uncompressed_bytes": {
+            "default": 134217728,
+            "description": "DEX preparation and archive comparison budget",
+            "maximum": 2147483648,
+            "minimum": 1,
+            "title": "Max Uncompressed Bytes",
+            "type": "integer"
+          },
+          "module": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "AAB exact module, 1-100 distinct names, or * for all; omitted selects base",
+            "title": "Module"
+          },
+          "include_embedded_dex": {
+            "default": false,
+            "description": "AAB only: include physical DEX in selected module assets and resources",
+            "title": "Include Embedded Dex",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "load_artifactArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_open_split": {
+      "description": "Open one APK from an APKS or XAPK handle and return an independent analysis handle.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "path": {
+            "description": "Exact nested APK path from the inventory",
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "path"
+        ],
+        "title": "apk_open_splitArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_open_dex_entry": {
+      "description": "Open one exact archive DEX as an independent analysis handle.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "path": {
+            "description": "Exact physical DEX path from artifact inventory",
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "path"
+        ],
+        "title": "apk_open_dex_entryArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_open_split_set": {
+      "description": "Prepare one DEX handle across the selected APKs, without merging archive metadata.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "paths": {
+            "description": "Explicit nested APK paths from the inventory",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "paths"
+        ],
+        "title": "apk_open_split_setArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "close_artifact": {
+      "description": "Release a handle after its queries finish; active queries retain their files.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "close_artifactArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_summary": {
+      "description": "Inspect original identity, DEX/JVM inventory, Android metadata and native ABIs.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based inventory row offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Inventory rows per page",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_get_summaryArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_manifest": {
+      "description": "Read Manifest metadata or XML; follow next_offset until has_more is false.\n\nUse view=combined for detailed rows with XML, or view=compact and include_xml=true\nfor compact rows with XML. Both attach XML only on the first component page when it\nfits. If xml_complete is false, omit view and request include_xml=true at xml_next_offset.\nThe optional response_byte_limit can raise the 256 KiB default for combined results\nor for the first compact page with XML, within the server's configured output budget.\nFor a line that does not fit, use include_xml=true and page_unit=characters.\nDetailed and combined views can join intent data to declared resource values.\nThis preserves raw references and does not select a device configuration.\nUse view=launchers for the activities and aliases declaring MAIN and LAUNCHER or\nLEANBACK_LAUNCHER in the same intent filter. This is Manifest evidence, not an\ninstalled device's launcher resolution. Alias targets are checked in that Manifest only.\nOpt in to preserve ambiguous activity declarations without choosing an alias target.\nSet structured_only=true if your client reads structuredContent directly.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "include_xml": {
+            "default": false,
+            "description": "Page XML in detailed view or attach complete XML to compact",
+            "title": "Include Xml",
+            "type": "boolean"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based component, launcher, XML line or code point offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Maximum components, launchers, XML lines or XML code points",
+            "title": "Limit"
+          },
+          "module": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "One selected AAB module; required for a multi-module handle",
+            "title": "Module"
+          },
+          "view": {
+            "default": "detailed",
+            "description": "Detailed declarations, compact inventory, combined with XML when it fits, or declared launcher candidates",
+            "enum": [
+              "detailed",
+              "compact",
+              "combined",
+              "launchers"
+            ],
+            "title": "View",
+            "type": "string"
+          },
+          "response_byte_limit": {
+            "anyOf": [
+              {
+                "minimum": 262144,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Combined response budget, or compact with XML up to 1 MiB",
+            "title": "Response Byte Limit"
+          },
+          "structured_only": {
+            "default": false,
+            "description": "Omit the duplicate text copy on success",
+            "title": "Structured Only",
+            "type": "boolean"
+          },
+          "page_unit": {
+            "default": "lines",
+            "description": "Read Manifest XML by lines or by Unicode code points",
+            "enum": [
+              "lines",
+              "characters"
+            ],
+            "title": "Page Unit",
+            "type": "string"
+          },
+          "resolve_intent_resources": {
+            "default": false,
+            "description": "Attach intent data values from the local table",
+            "title": "Resolve Intent Resources",
+            "type": "boolean"
+          },
+          "allow_ambiguous_activities": {
+            "default": false,
+            "description": "Preserve duplicate activity declarations with evidence",
+            "title": "Allow Ambiguous Activities",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_get_manifestArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_list_entries": {
+      "description": "List original archive entries with sizes and native ABIs, ordered by path.\n\nUse scope=selected_modules to page the AAB handle's selected modules together.\nFollow next_offset with unchanged filters. response_byte_limit can raise the default\n256 KiB page budget. Set structured_only=true if your client reads structuredContent.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "manifest",
+                  "resource",
+                  "asset",
+                  "native",
+                  "dex",
+                  "metadata",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Entry category; omit to include every category",
+            "title": "Kind"
+          },
+          "prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Literal entry path prefix",
+            "title": "Prefix"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based entry offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Entries per page",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "response_byte_limit": {
+            "anyOf": [
+              {
+                "maximum": 1048576,
+                "minimum": 262144,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Encoded worker page budget; server limits still apply",
+            "title": "Response Byte Limit"
+          },
+          "structured_only": {
+            "default": false,
+            "description": "Omit the duplicate text copy on success",
+            "title": "Structured Only",
+            "type": "boolean"
+          },
+          "scope": {
+            "default": "archive",
+            "description": "Whole archive or the modules selected on a loaded AAB",
+            "enum": [
+              "archive",
+              "selected_modules"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_list_entriesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_list_native_libraries": {
+      "description": "List packaged libraries by ABI and name, with original paths and an ABI preview.\n\nAABs cover selected modules. Nested APKs and library contents are not inspected.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based library entry offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Library entries per page",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_list_native_librariesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_resource_content": {
+      "description": "Read text/XML or base64 with a MIME type hint; follow next_byte_offset.\n\nAAB module manifests and res/*.xml may use AAPT2 protobuf XML.\ndecode_xml=false preserves bytes. A filename-based MIME type does not verify content.\nPages can explicitly request up to 1 MiB, subject to the encoded response budget.\nSet structured_only=true if your client reads structuredContent directly.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "path": {
+            "description": "Exact archive entry path, or first-level nested JAR class path from apk_list_classes",
+            "title": "Path",
+            "type": "string"
+          },
+          "max_bytes": {
+            "default": 131072,
+            "description": "Content bytes per page before encoding",
+            "maximum": 1048576,
+            "minimum": 1,
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "byte_offset": {
+            "default": 0,
+            "description": "Byte offset; decoded XML uses UTF-8 bytes",
+            "minimum": 0,
+            "title": "Byte Offset",
+            "type": "integer"
+          },
+          "decode_xml": {
+            "default": true,
+            "description": "Decode XML including compiled AAB XML; false preserves bytes",
+            "title": "Decode Xml",
+            "type": "boolean"
+          },
+          "structured_only": {
+            "default": false,
+            "description": "Omit the duplicate text copy on success",
+            "title": "Structured Only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "path"
+        ],
+        "title": "apk_get_resource_contentArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_list_resource_symbols": {
+      "description": "Discover declarations in an APK or selected AAB module's resource table.\n\nFollow next_offset with the same handle, module and filters. Copy resource_name or\nresource_id into apk_lookup_resource_ids to read configurations and values.\nAPK rows merge identical declarations across configurations. An AAB declaration can\nhave a name without a numeric ID. Inventory does not resolve aliases or read values.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "module": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "One selected AAB module; required for a multi-module handle",
+            "title": "Module"
+          },
+          "package_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact, case-sensitive resource package name",
+            "title": "Package Name"
+          },
+          "resource_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact resource type, such as string, drawable, or style",
+            "title": "Resource Type"
+          },
+          "name_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Literal, case-sensitive prefix of the unqualified entry name",
+            "title": "Name Prefix"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based filtered symbol offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Maximum symbols per page; defaults to 100",
+            "title": "Limit"
+          },
+          "structured_only": {
+            "default": false,
+            "description": "Omit the duplicate text copy on success",
+            "title": "Structured Only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_list_resource_symbolsArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_resource_value_page": {
+      "description": "Read one declared configuration value and a bounded page of its compound members.\n\nKeep the handle, selector, module and value_offset fixed while following next_member_offset.\nThen use next_value_offset with member_offset=0. Values are static table declarations.\nIf one string or macro is too large, retry at the same offsets with value_part=text.\nFor a styled string, also read value_part=spans. Each part selects one member only;\nfollow part_page.next_offset as part_offset before advancing to another member or value.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "resource": {
+            "description": "One exact resource ID or package:type/name",
+            "title": "Resource",
+            "type": "string"
+          },
+          "module": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "One selected AAB module; required for a multi-module handle",
+            "title": "Module"
+          },
+          "value_offset": {
+            "default": 0,
+            "description": "Zero-based declared value offset",
+            "minimum": 0,
+            "title": "Value Offset",
+            "type": "integer"
+          },
+          "member_offset": {
+            "default": 0,
+            "description": "Zero-based member offset within a compound value",
+            "minimum": 0,
+            "title": "Member Offset",
+            "type": "integer"
+          },
+          "member_limit": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Maximum members per page; defaults to 100",
+            "title": "Member Limit"
+          },
+          "value_part": {
+            "anyOf": [
+              {
+                "enum": [
+                  "text",
+                  "spans"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Read only the text or style spans of the selected value or member",
+            "title": "Value Part"
+          },
+          "part_offset": {
+            "default": 0,
+            "description": "Code-point or style-span offset in value_part",
+            "minimum": 0,
+            "title": "Part Offset",
+            "type": "integer"
+          },
+          "structured_only": {
+            "default": false,
+            "description": "Omit the duplicate text copy on success",
+            "title": "Structured Only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "resource"
+        ],
+        "title": "apk_get_resource_value_pageArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_lookup_resource_ids": {
+      "description": "Look up exact resource IDs or names in an APK or selected AAB module.\n\nReads only the APK's resources.arsc or one AAB module's resources.pb. Results follow input\norder. include_file_paths lists direct paths for apk_get_resource_content;\ninclude_references lists direct scalar next hops; include_style_references adds declared\nstyle parents and reference-valued attributes. include_configurations adds configuration\nrows and attaches their indices to any requested edges. include_values adds typed declared\nscalar values and compound members with configuration indices. No option selects a\ndevice configuration, follows aliases or inheritance, or reads external tables.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "resource_ids": {
+            "description": "Hex IDs (0x7f010000, @7F010000) or exact names (@package:type/name)",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Resource Ids",
+            "type": "array"
+          },
+          "module": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "One selected AAB module; required for a multi-module handle",
+            "title": "Module"
+          },
+          "include_file_paths": {
+            "default": false,
+            "description": "Include direct ZIP file paths from declared configurations",
+            "title": "Include File Paths",
+            "type": "boolean"
+          },
+          "include_references": {
+            "default": false,
+            "description": "Include direct scalar resource and attribute references",
+            "title": "Include References",
+            "type": "boolean"
+          },
+          "include_style_references": {
+            "default": false,
+            "description": "Include style parents and direct reference-valued items",
+            "title": "Include Style References",
+            "type": "boolean"
+          },
+          "include_configurations": {
+            "default": false,
+            "description": "Include declared configurations and each edge's provenance",
+            "title": "Include Configurations",
+            "type": "boolean"
+          },
+          "include_values": {
+            "default": false,
+            "description": "Include declared scalar and compound values by configuration",
+            "title": "Include Values",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "resource_ids"
+        ],
+        "title": "apk_lookup_resource_idsArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_signing_info": {
+      "description": "Inventory signing containers and optionally verify an immutable APK's signatures.\n\nVerification uses the configured Android SDK apksig JAR and JDK. Unspecified bounds\nuse apksig defaults. Pass a .idsig path to check the APK and its v4 sidecar together.\nDoes not establish signer trust or discover sibling files.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "verify": {
+            "default": false,
+            "description": "Also verify the immutable APK with Android apksig",
+            "title": "Verify",
+            "type": "boolean"
+          },
+          "min_sdk": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Override the lowest checked API",
+            "title": "Min Sdk"
+          },
+          "max_sdk": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Override the highest checked API",
+            "title": "Max Sdk"
+          },
+          "v4_signature_path": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Explicit .idsig path under allowed roots",
+            "title": "V4 Signature Path"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_get_signing_infoArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_diff_archive_entries": {
+      "description": "Compare CRC-checked ZIP files by path and uncompressed SHA-256 in two open handles.\n\nRepacked means equal bytes with different compression method or compressed size. Follow\nnext_offset with the same handles and filters. This does not descend into nested archives\nor reconstruct AAB modules or splits; for code identities use apk_diff.",
+      "parameters": {
+        "properties": {
+          "left_analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Left Analysis Id",
+            "type": "string"
+          },
+          "right_analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Right Analysis Id",
+            "type": "string"
+          },
+          "prefix": {
+            "default": "",
+            "description": "Literal case-sensitive physical ZIP path prefix",
+            "title": "Prefix",
+            "type": "string"
+          },
+          "change": {
+            "default": "all",
+            "description": "Returned change types; counts still cover the whole prefix",
+            "enum": [
+              "all",
+              "added",
+              "removed",
+              "modified",
+              "repacked"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based change offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Maximum change rows; defaults to 100",
+            "title": "Limit"
+          },
+          "structured_only": {
+            "default": false,
+            "description": "Omit the duplicate text copy on success",
+            "title": "Structured Only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "left_analysis_id",
+          "right_analysis_id"
+        ],
+        "title": "apk_diff_archive_entriesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_diff": {
+      "description": "Compare class origins or logical identities in two handles, not content or behavior.",
+      "parameters": {
+        "properties": {
+          "left_analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Left Analysis Id",
+            "type": "string"
+          },
+          "right_analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Right Analysis Id",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based change offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum changes per page",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "view": {
+            "default": "origins",
+            "description": "Compare origins or group by class descriptor and bytecode kind",
+            "enum": [
+              "origins",
+              "identities"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "left_analysis_id",
+          "right_analysis_id"
+        ],
+        "title": "apk_diffArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_dex_info": {
+      "description": "Read prepared DEX identity, source hashes and coverage for this handle.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_get_dex_infoArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_list_classes": {
+      "description": "List DEX or JVM class entries. All includes the original class origins.\n\nPrefixes are case-sensitive by default. Set prefix_case_sensitive=false for\na case-insensitive prefix. The case_sensitive option controls only query.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Literal dotted or Dalvik class prefix",
+            "title": "Prefix"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Literal class-name substring",
+            "title": "Query"
+          },
+          "case_sensitive": {
+            "default": false,
+            "description": "Literal matching case; false ignores case",
+            "title": "Case Sensitive",
+            "type": "boolean"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "class_scope": {
+            "default": "auto",
+            "description": "Auto keeps the DEX default; all inventories DEX and JVM with origins",
+            "enum": [
+              "auto",
+              "dex",
+              "jvm",
+              "all"
+            ],
+            "title": "Class Scope",
+            "type": "string"
+          },
+          "prefix_case_sensitive": {
+            "default": true,
+            "description": "Case sensitivity of prefix, independent of query",
+            "title": "Prefix Case Sensitive",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_list_classesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_class_source": {
+      "description": "Read ASC text or disassemble one exact DEX class with optional Baksmali.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "class_name": {
+            "description": "Exact Dalvik descriptor or dotted class name",
+            "title": "Class Name",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Offset in the selected page_unit",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum lines or Unicode code points",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "include_member_references": {
+            "default": false,
+            "description": "Include method/field token links with Unicode code-point spans",
+            "title": "Include Member References",
+            "type": "boolean"
+          },
+          "page_unit": {
+            "default": "lines",
+            "description": "Page by lines or losslessly by Unicode code points, even within a line",
+            "enum": [
+              "lines",
+              "characters"
+            ],
+            "title": "Page Unit",
+            "type": "string"
+          },
+          "source_format": {
+            "default": "auto",
+            "description": "auto keeps ASC text; baksmali uses configured Smali/JDK",
+            "enum": [
+              "auto",
+              "baksmali"
+            ],
+            "title": "Source Format",
+            "type": "string"
+          },
+          "debug_info": {
+            "default": false,
+            "description": "Include debug lines and locals with source_format=baksmali",
+            "title": "Debug Info",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "class_name"
+        ],
+        "title": "apk_get_class_sourceArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_find_references": {
+      "description": "Search legacy CLI name/regex evidence; exact instruction tools are separate.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "value": {
+            "description": "Legacy CLI name/regex selector",
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          },
+          "kind": {
+            "default": "string",
+            "description": "Legacy CLI reference category",
+            "enum": [
+              "string",
+              "type",
+              "method",
+              "field",
+              "extends",
+              "impl"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact owner class, or omit for all owners",
+            "title": "Class Name"
+          },
+          "fuzzy_class": {
+            "default": false,
+            "description": "Match literal owner substrings",
+            "title": "Fuzzy Class",
+            "type": "boolean"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "value"
+        ],
+        "title": "apk_find_referencesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_dex_manifest": {
+      "description": "Read the prepared DEX bundle manifest view; bare DEX reports not_applicable.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_get_dex_manifestArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_list_methods": {
+      "description": "Page declared method identities; follow next_offset when a response is byte-limited.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "class_name": {
+            "description": "Exact Dalvik descriptor or dotted class name",
+            "title": "Class Name",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "class_name"
+        ],
+        "title": "apk_list_methodsArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_method_source": {
+      "description": "Read exact-method source; default Smali preserves identifier spaces and call sites.\n\nOn ambiguous overloads, candidate_lookup selects pageable declaration identities.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact owner class, or omit for all owners",
+            "title": "Class Name"
+          },
+          "method_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact declared name with class_name, instead of method_descriptor",
+            "title": "Method Name"
+          },
+          "descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact (args)return prototype for an overloaded method_name",
+            "title": "Descriptor"
+          },
+          "method_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Full Lpkg/C;->name(args)return identity; preserves overloads",
+            "title": "Method Descriptor"
+          },
+          "source_format": {
+            "default": "auto",
+            "description": "ASC auto/smali or pseudocode; baksmali via JDK; no DEX Java",
+            "enum": [
+              "auto",
+              "smali",
+              "java",
+              "baksmali",
+              "pseudocode"
+            ],
+            "title": "Source Format",
+            "type": "string"
+          },
+          "debug_info": {
+            "default": false,
+            "description": "Include debug locals/lines for explicit smali or baksmali",
+            "title": "Debug Info",
+            "type": "boolean"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_get_method_sourceArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_find_method_references": {
+      "description": "Find exact invoke sites. For external targets use full ID or owner/name/prototype.\n\nWith reference_view=declaration_candidates, supply one full method_descriptor\ndeclared in this DEX input. The same raw operand sites are kept, and public virtual\nmethod declarations can also match through supplied class or interface edges.\nCandidate rows do not assert linkage, access or runtime dispatch. Keep the same\nselector and view on subsequent flat or grouped pages.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact owner class, or omit for all owners",
+            "title": "Class Name"
+          },
+          "method_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact name with class_name, instead of method_descriptor",
+            "title": "Method Name"
+          },
+          "descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact (args)return prototype; required for external targets",
+            "title": "Descriptor"
+          },
+          "method_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Full Lpkg/C;->name(args)return identity; preserves overloads",
+            "title": "Method Descriptor"
+          },
+          "reference_format": {
+            "default": "flat",
+            "description": "Flat use sites or bounded caller groups",
+            "enum": [
+              "flat",
+              "grouped"
+            ],
+            "title": "Reference Format",
+            "type": "string"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Grouped next_cursor for identical selectors; offset stays zero",
+            "title": "Cursor"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "reference_view": {
+            "default": "operand",
+            "description": "Exact operands or also supplied ancestor declaration candidates",
+            "enum": [
+              "operand",
+              "declaration_candidates"
+            ],
+            "title": "Reference View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_find_method_referencesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_jvm_class_source": {
+      "description": "Decompile one physical JVM class with configured Vineflower; follow next_offset.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "path": {
+            "description": "Exact physical JVM class path from apk_list_classes",
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based Unicode code point offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 32768,
+            "description": "Maximum Unicode code points this page",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "path"
+        ],
+        "title": "apk_get_jvm_class_sourceArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_jvm_class_outline": {
+      "description": "Read original JVM declarations by physical class path; no Java backend required.\n\nUse section=hierarchy with a base .class in an explicitly loaded JAR, such as\nandroid.jar, to follow superclass and interface declarations within that JAR only.\nMissing types remain external; JDK classes and multi-release variants are not selected.\nFollow next_offset within the same section.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "path": {
+            "description": "Exact physical JVM class path from apk_list_classes",
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "enum": [
+                  "interfaces",
+                  "fields",
+                  "methods",
+                  "record_components",
+                  "nest_members",
+                  "permitted_subclasses"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "all",
+                  "hierarchy"
+                ],
+                "type": "string"
+              }
+            ],
+            "default": "all",
+            "description": "Select declaration rows or follow a supplied JAR's hierarchy",
+            "title": "Section"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "path"
+        ],
+        "title": "apk_get_jvm_class_outlineArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_select_device_splits": {
+      "description": "Select physical APK paths from bundletool targeting; no device or extraction.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "device_spec": {
+            "additionalProperties": true,
+            "description": "Complete bundletool device-spec JSON object",
+            "title": "Device Spec",
+            "type": "object"
+          },
+          "modules": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact modules or [_ALL_]; omit for install-time",
+            "title": "Modules"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "device_spec"
+        ],
+        "title": "apk_select_device_splitsArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_find_dynamic_references": {
+      "description": "Find static DEX call-site and handle operands, separate from calls and accesses.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Kind of the exact referenced DEX symbol",
+            "enum": [
+              "method",
+              "field",
+              "prototype",
+              "type"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "descriptor": {
+            "description": "Exact Dalvik descriptor",
+            "minLength": 1,
+            "title": "Descriptor",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "kind",
+          "descriptor"
+        ],
+        "title": "apk_find_dynamic_referencesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_method_calls": {
+      "description": "Read one exact caller's declared invoke operands, not runtime dispatch.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact owner class, or omit for all owners",
+            "title": "Class Name"
+          },
+          "method_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact declared name with class_name, instead of method_descriptor",
+            "title": "Method Name"
+          },
+          "descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact (args)return prototype for an overloaded method_name",
+            "title": "Descriptor"
+          },
+          "method_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Full Lpkg/C;->name(args)return identity; preserves overloads",
+            "title": "Method Descriptor"
+          },
+          "reference_format": {
+            "default": "flat",
+            "description": "Flat use sites or bounded caller groups",
+            "enum": [
+              "flat",
+              "grouped"
+            ],
+            "title": "Reference Format",
+            "type": "string"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Grouped next_cursor for identical selectors; offset stays zero",
+            "title": "Cursor"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_get_method_callsArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_call_graph": {
+      "description": "Trace static calls and separately page dynamic sites. Continue with next_offset.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact owner class, or omit for all owners",
+            "title": "Class Name"
+          },
+          "method_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact declared name with class_name, instead of method_descriptor",
+            "title": "Method Name"
+          },
+          "descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact (args)return prototype for an overloaded method_name",
+            "title": "Descriptor"
+          },
+          "method_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Full Lpkg/C;->name(args)return identity; preserves overloads",
+            "title": "Method Descriptor"
+          },
+          "direction": {
+            "default": "both",
+            "description": "Traversal direction",
+            "enum": [
+              "incoming",
+              "outgoing",
+              "both"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "depth": {
+            "default": 2,
+            "description": "Maximum call-graph hops",
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Depth",
+            "type": "integer"
+          },
+          "max_nodes": {
+            "default": 200,
+            "description": "Bounded-format node budget including root",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Max Nodes",
+            "type": "integer"
+          },
+          "max_edges": {
+            "default": 500,
+            "description": "Bounded-format call-site budget",
+            "maximum": 1000,
+            "minimum": 1,
+            "title": "Max Edges",
+            "type": "integer"
+          },
+          "graph_format": {
+            "default": "bounded",
+            "description": "One bounded graph, pageable direct edges, or pageable dynamic sites",
+            "enum": [
+              "bounded",
+              "paged",
+              "dynamic"
+            ],
+            "title": "Graph Format",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_get_call_graphArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_find_field_references": {
+      "description": "Find static field access sites by full identity or owner/name/type.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "field_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Full Lpkg/C;->name:type identity",
+            "title": "Field Descriptor"
+          },
+          "field_access": {
+            "default": "all",
+            "description": "Field access filter",
+            "enum": [
+              "all",
+              "read",
+              "write"
+            ],
+            "title": "Field Access",
+            "type": "string"
+          },
+          "reference_format": {
+            "default": "flat",
+            "description": "Flat use sites or bounded caller groups",
+            "enum": [
+              "flat",
+              "grouped"
+            ],
+            "title": "Reference Format",
+            "type": "string"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Grouped next_cursor for identical selectors; offset stays zero",
+            "title": "Cursor"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact Dalvik or dotted field owner",
+            "title": "Class Name"
+          },
+          "field_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact field name",
+            "title": "Field Name"
+          },
+          "field_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact Dalvik field type, e.g. I or Ljava/lang/String;",
+            "title": "Field Type"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_find_field_referencesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_find_string_references": {
+      "description": "Find const-string/jumbo sites by literal text or exact dex_entry and string_index.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Literal substring, or omit for exact ID",
+            "title": "Value"
+          },
+          "case_sensitive": {
+            "default": true,
+            "description": "Literal matching case; false ignores case",
+            "title": "Case Sensitive",
+            "type": "boolean"
+          },
+          "reference_format": {
+            "default": "flat",
+            "description": "Flat use sites or bounded caller groups",
+            "enum": [
+              "flat",
+              "grouped"
+            ],
+            "title": "Reference Format",
+            "type": "string"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Grouped next_cursor for identical selectors; offset stays zero",
+            "title": "Cursor"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "dex_entry": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact dex_entry; pair with string_index",
+            "title": "Dex Entry"
+          },
+          "string_index": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact string pool index; pair with dex_entry",
+            "title": "String Index"
+          },
+          "include_string_values": {
+            "default": true,
+            "description": "Include raw strings; false returns sites only",
+            "title": "Include String Values",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_find_string_referencesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_search_references": {
+      "description": "Find partial/fuzzy member targets in one pass; supply value or class_name.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Instruction member category",
+            "enum": [
+              "method",
+              "field"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Literal member identity/name substring",
+            "title": "Value"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact owner or fuzzy literal owner substring",
+            "title": "Class Name"
+          },
+          "fuzzy_class": {
+            "default": false,
+            "description": "Use literal owner substring matching",
+            "title": "Fuzzy Class",
+            "type": "boolean"
+          },
+          "member_match": {
+            "default": "descriptor",
+            "description": "Match identity, name, exact name or method prototype",
+            "enum": [
+              "descriptor",
+              "name",
+              "exact_name",
+              "prototype"
+            ],
+            "title": "Member Match",
+            "type": "string"
+          },
+          "target_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact method prototype or field type",
+            "title": "Target Descriptor"
+          },
+          "case_sensitive": {
+            "default": true,
+            "description": "Literal matching case; false ignores case",
+            "title": "Case Sensitive",
+            "type": "boolean"
+          },
+          "field_access": {
+            "default": "all",
+            "description": "Field access filter",
+            "enum": [
+              "all",
+              "read",
+              "write"
+            ],
+            "title": "Field Access",
+            "type": "string"
+          },
+          "reference_format": {
+            "default": "flat",
+            "description": "Flat use sites or bounded caller groups",
+            "enum": [
+              "flat",
+              "grouped"
+            ],
+            "title": "Reference Format",
+            "type": "string"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Grouped next_cursor for identical selectors; offset stays zero",
+            "title": "Cursor"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "kind"
+        ],
+        "title": "apk_search_referencesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_find_type_references": {
+      "description": "Find static type relations; non-operand scopes build/reuse a bounded index.\n\nWith type_array_scope=include_components, pass a non-array class descriptor\n(Lpkg/C;) for indexed relations. Rows retain the original type descriptor,\nincluding any array dimensions, and its physical declaration or instruction.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "type_descriptor": {
+            "description": "Exact DEX type; arrays retain dimensions",
+            "minLength": 1,
+            "title": "Type Descriptor",
+            "type": "string"
+          },
+          "type_relation": {
+            "default": "all",
+            "description": "instruction includes member/catch types; operand selects type operands",
+            "enum": [
+              "all",
+              "instruction",
+              "declaration",
+              "annotation",
+              "operand"
+            ],
+            "title": "Type Relation",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "type_array_scope": {
+            "default": "exact",
+            "description": "Match exact types or also arrays rooted in the selected class",
+            "enum": [
+              "exact",
+              "include_components"
+            ],
+            "title": "Type Array Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "type_descriptor"
+        ],
+        "title": "apk_find_type_referencesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_find_type_instructions": {
+      "description": "Find explicit instruction type operands without building a full index.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "type_name": {
+            "description": "Dotted/Dalvik literal or Python regex over a raw Dalvik descriptor",
+            "minLength": 1,
+            "title": "Type Name",
+            "type": "string"
+          },
+          "type_match": {
+            "default": "substring",
+            "description": "Literal modes are case-sensitive; regex searches raw Dalvik descriptors without dotted-name normalization (4096 character maximum)",
+            "enum": [
+              "substring",
+              "exact",
+              "regex"
+            ],
+            "title": "Type Match",
+            "type": "string"
+          },
+          "reference_format": {
+            "default": "flat",
+            "description": "Flat use sites or bounded caller groups",
+            "enum": [
+              "flat",
+              "grouped"
+            ],
+            "title": "Reference Format",
+            "type": "string"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Grouped next_cursor for identical selectors; offset stays zero",
+            "title": "Cursor"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "type_name"
+        ],
+        "title": "apk_find_type_instructionsArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_build_xref_index": {
+      "description": "Build an optional bounded full static index for this handle's lifetime.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_build_xref_indexArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_search_members": {
+      "description": "Page declaration matches without preprocessing instructions; follow next_offset.\n\nExact names preserve all overloads and original DEX identities. To match a named\nmethod selector's case semantics, use case_sensitive=true. Pass dex_entry to restrict\nexact_name to the DEX entry identified by a named method selector.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Declared member category",
+            "enum": [
+              "method",
+              "field"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "query": {
+            "description": "Nonempty literal substring",
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact owner class, or omit for all owners",
+            "title": "Class Name"
+          },
+          "member_match": {
+            "default": "name",
+            "description": "Name substring, exact declared name, or full identity substring",
+            "enum": [
+              "name",
+              "exact_name",
+              "descriptor"
+            ],
+            "title": "Member Match",
+            "type": "string"
+          },
+          "case_sensitive": {
+            "default": false,
+            "description": "Literal matching case; false ignores case",
+            "title": "Case Sensitive",
+            "type": "boolean"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "dex_entry": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Prepared dex_entry for exact_name only",
+            "title": "Dex Entry"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "kind",
+          "query"
+        ],
+        "title": "apk_search_membersArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_search_strings": {
+      "description": "Discover DEX pool values; use apk_read_dex_string when value_truncated is true.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "query": {
+            "description": "Nonempty literal substring",
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          },
+          "case_sensitive": {
+            "default": false,
+            "description": "Literal matching case; false ignores case",
+            "title": "Case Sensitive",
+            "type": "boolean"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "query"
+        ],
+        "title": "apk_search_stringsArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_read_dex_string": {
+      "description": "Read an exact DEX pool value; pass next_offset as character_offset to continue.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "dex_entry": {
+            "description": "Exact dex_entry from this handle",
+            "minLength": 1,
+            "title": "Dex Entry",
+            "type": "string"
+          },
+          "string_index": {
+            "description": "Zero-based index in that DEX string pool",
+            "minimum": 0,
+            "title": "String Index",
+            "type": "integer"
+          },
+          "character_offset": {
+            "default": 0,
+            "description": "Zero-based Unicode code point offset",
+            "minimum": 0,
+            "title": "Character Offset",
+            "type": "integer"
+          },
+          "max_characters": {
+            "default": 16384,
+            "description": "Maximum Unicode code points this page",
+            "minimum": 1,
+            "title": "Max Characters",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "dex_entry",
+          "string_index"
+        ],
+        "title": "apk_read_dex_stringArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_class_outline": {
+      "description": "Page interfaces, typed fields and full method signatures; follow next_offset.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "class_name": {
+            "description": "Exact Dalvik descriptor or dotted class name",
+            "title": "Class Name",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "class_name"
+        ],
+        "title": "apk_get_class_outlineArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_class_hierarchy": {
+      "description": "Page type hierarchy; navigation also includes DEX-declared enclosure.\n\nFor navigation, optionally pass an open platform JAR handle (for example android.jar).\nType declarations in the DEX take precedence. The selected JAR is the only lookup\nbeyond that DEX; this does not use a runtime classpath or select a device configuration.\nUse the same handles and selectors for each next_offset.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "class_name": {
+            "description": "Exact Dalvik descriptor or dotted class name",
+            "title": "Class Name",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "hierarchy_view": {
+            "default": "direct",
+            "description": "Existing hierarchy or add transitive supertypes and DEX enclosure",
+            "enum": [
+              "direct",
+              "navigation"
+            ],
+            "title": "Hierarchy View",
+            "type": "string"
+          },
+          "platform_analysis_id": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Explicit base JAR handle for navigation only",
+            "title": "Platform Analysis Id"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "class_name"
+        ],
+        "title": "apk_get_class_hierarchyArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_method_relationships": {
+      "description": "Page declared overrides and interface implementations without resolving dispatch.\n\nUse declaration_view=superclass to look up a raw method operand's exact prototype\nin the owner and its supplied superclass chain. It neither searches interfaces\nnor determines whether a call is allowed or where it will dispatch at runtime.\nUse declaration_view=interfaces for an interface owner. Pages retain exact\ndeclarations and unsupplied parent interfaces without choosing among declarations.\nUse declaration_view=class_interfaces for a class owner to list exact interface\ndeclarations along supplied class/interface edges; it does not rank class and interface\ndeclarations. Missing superclass and interface definitions are reported separately.\nDepth is the shortest number of declared hierarchy edges from the operand owner.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "method_descriptor": {
+            "description": "Full Lpkg/C;->name(args)return DEX identity",
+            "minLength": 1,
+            "title": "Method Descriptor",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "declaration_view": {
+            "default": "relationships",
+            "description": "Overrides, superclass declaration, or interface declaration candidates",
+            "enum": [
+              "relationships",
+              "superclass",
+              "interfaces",
+              "class_interfaces"
+            ],
+            "title": "Declaration View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "method_descriptor"
+        ],
+        "title": "apk_get_method_relationshipsArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_declaration_metadata": {
+      "description": "Page original DEX annotations and encoded static values; no inferred defaults.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "class_name": {
+            "description": "Exact Dalvik descriptor or dotted class name",
+            "title": "Class Name",
+            "type": "string"
+          },
+          "method_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Full Lpkg/C;->name(args)return identity; preserves overloads",
+            "title": "Method Descriptor"
+          },
+          "field_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Full Lpkg/C;->name:type field identity",
+            "title": "Field Descriptor"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "class_name"
+        ],
+        "title": "apk_get_declaration_metadataArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_find_annotation_declarations": {
+      "description": "Find direct DEX annotation declarations, not nested or inherited annotations.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "annotation_type": {
+            "description": "Exact DEX annotation class descriptor or dotted class name",
+            "title": "Annotation Type",
+            "type": "string"
+          },
+          "declaration_kind": {
+            "default": "all",
+            "description": "Declaration scope for directly attached annotations",
+            "enum": [
+              "all",
+              "class",
+              "field",
+              "method",
+              "parameter"
+            ],
+            "title": "Declaration Kind",
+            "type": "string"
+          },
+          "visibility": {
+            "default": "all",
+            "description": "Encoded DEX annotation visibility",
+            "enum": [
+              "all",
+              "build",
+              "runtime",
+              "system"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "annotation_type"
+        ],
+        "title": "apk_find_annotation_declarationsArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_string_constants": {
+      "description": "Read this class's literal const-string/jumbo instruction sites.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "class_name": {
+            "description": "Exact Dalvik descriptor or dotted class name",
+            "title": "Class Name",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "class_name"
+        ],
+        "title": "apk_get_string_constantsArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_search_method_bodies": {
+      "description": "Search rendered instructions or decoded static call-site values.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "query": {
+            "description": "Nonempty literal substring",
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact owner class, or omit for all owners",
+            "title": "Class Name"
+          },
+          "case_sensitive": {
+            "default": false,
+            "description": "Literal matching case; false ignores case",
+            "title": "Case Sensitive",
+            "type": "boolean"
+          },
+          "numeric_literal_format": {
+            "default": "hex",
+            "description": "Base of decoded inline integer operands; does not change branch, payload or string rendering",
+            "enum": [
+              "hex",
+              "decimal"
+            ],
+            "title": "Numeric Literal Format",
+            "type": "string"
+          },
+          "operand_text_format": {
+            "default": "braced",
+            "description": "Call and filled-array operand spelling; flat shows polymorphic table indices",
+            "enum": [
+              "braced",
+              "flat"
+            ],
+            "title": "Operand Text Format",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "body_search_scope": {
+            "default": "instruction",
+            "description": "Search instruction text or decoded invoke-custom values",
+            "enum": [
+              "instruction",
+              "call_site"
+            ],
+            "title": "Body Search Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "query"
+        ],
+        "title": "apk_search_method_bodiesArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_disassemble_method": {
+      "description": "Page exact instructions or the array, switch or call-site values at one offset.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "class_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact owner class, or omit for all owners",
+            "title": "Class Name"
+          },
+          "method_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact declared name with class_name, instead of method_descriptor",
+            "title": "Method Name"
+          },
+          "descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact (args)return prototype for an overloaded method_name",
+            "title": "Descriptor"
+          },
+          "method_descriptor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Full Lpkg/C;->name(args)return identity; preserves overloads",
+            "title": "Method Descriptor"
+          },
+          "numeric_literal_format": {
+            "default": "hex",
+            "description": "Base of decoded inline integer operands; does not change branch, payload or string rendering",
+            "enum": [
+              "hex",
+              "decimal"
+            ],
+            "title": "Numeric Literal Format",
+            "type": "string"
+          },
+          "operand_text_format": {
+            "default": "braced",
+            "description": "Call and filled-array operand spelling; flat shows polymorphic table indices",
+            "enum": [
+              "braced",
+              "flat"
+            ],
+            "title": "Operand Text Format",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result row or source-line offset",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum rows or source lines; server-capped",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "payload_at": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Code-unit offset of a payload, call site, or method handle",
+            "title": "Payload At"
+          }
+        },
+        "required": [
+          "analysis_id"
+        ],
+        "title": "apk_disassemble_methodArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    },
+    "apk_get_class_source_metadata": {
+      "description": "Page source and token links; use link_index and link_field to read a large field.",
+      "parameters": {
+        "properties": {
+          "analysis_id": {
+            "description": "Handle returned by load_artifact",
+            "minLength": 1,
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "class_name": {
+            "description": "Exact Dalvik descriptor or dotted class name",
+            "title": "Class Name",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Offset in the selected page_unit",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum lines or Unicode code points",
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "page_unit": {
+            "default": "lines",
+            "description": "Page by lines or losslessly by Unicode code points, even within a line",
+            "enum": [
+              "lines",
+              "characters"
+            ],
+            "title": "Page Unit",
+            "type": "string"
+          },
+          "link_index": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Exact link_index from a character source page",
+            "title": "Link Index"
+          },
+          "link_field": {
+            "anyOf": [
+              {
+                "enum": [
+                  "declaring_class",
+                  "name",
+                  "descriptor"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Read this link field by code point; defaults to name",
+            "title": "Link Field"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "class_name"
+        ],
+        "title": "apk_get_class_source_metadataArguments",
+        "type": "object"
+      },
+      "context_kwarg": null,
+      "is_async": false
+    }
+  },
+  "verified_versions": [
+    {
+      "mcp_version": "2.3.0",
+      "pydantic_version": "2.14.4"
+    }
+  ]
+}

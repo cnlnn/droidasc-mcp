@@ -1,0 +1,12 @@
+This directory contains a Droid ASC MCP source component. The project license
+and attribution are in the top-level LICENSE and NOTICE.
+
+The source archive includes only this worker's source, lockfile, and tests.
+It does not include Rust registry packages, a compiler or sysroot, or a
+prebuilt copy of the worker. Cargo.lock identifies the registry inputs for a
+separate build; it is not a redistributable-binary license inventory.
+
+An optional native distribution needs its own review of third-party notices
+and source obligations, including the Rust standard library and any static
+C runtime or compiler runtime components. This source notice is not that
+binary's notice bundle and does not authorize its release.

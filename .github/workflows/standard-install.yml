@@ -1,0 +1,49 @@
+name: Standard Pip Consumers
+
+on: workflow_call
+
+permissions:
+  contents: read
+
+jobs:
+  standard-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SOURCE_SHA: 23aad3aa14b62c147b04e8ccf2208912d98b2e08
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions-ubuntu-latest-py3.11
+          path: canonical-dist
+      - name: Verify the candidate engine pin is publicly fetchable
+        run: >-
+          python scripts/preflight_engine_pin.py
+          canonical-dist/*.tar.gz canonical-dist/*.whl
+          --source-sha "$SOURCE_SHA"
+      - name: Set up the verified Smali fixture assembler
+        run: python scripts/setup_smali.py
+      - name: Verify two ordinary pip consumers
+        env:
+          DROIDASC_MCP_JAVA: java
+        run: >-
+          python scripts/verify_standard_install.py
+          canonical-dist/*.tar.gz canonical-dist/*.whl
+          --source-sha "$SOURCE_SHA"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: standard-pip-consumers-linux-py3.13
+          path: standard-install-results
+          if-no-files-found: error

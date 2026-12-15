@@ -1,0 +1,21 @@
+include .gitattributes README.md README.zh-CN.md CHANGELOG.md SECURITY.md CONTRIBUTING.md uv.lock
+recursive-include docs *.md
+recursive-include tests *.py
+recursive-include tests/fixtures/android *.md *.gradle *.properties *.xml *.java *.kt *.pro
+recursive-include tests/fixtures/xrefs *.smali
+recursive-include tests/fixtures/java *.java
+prune tests/fixtures/android/.gradle
+prune tests/fixtures/android/app/build
+prune tests/fixtures/android/complex/build
+exclude tests/fixtures/android/local.properties
+recursive-include scripts *.py
+recursive-include scripts/upstream_sourcefixes *.json *.md *.patch LICENSE
+include third_party/droidasc_sourcefixes/manifest.json third_party/droidasc_sourcefixes/PROVENANCE.md third_party/droidasc_sourcefixes/LICENSE
+include third_party/droidasc_snapshot/Cargo.toml third_party/droidasc_snapshot/Cargo.lock
+include third_party/droidasc_snapshot/PROVENANCE.md third_party/droidasc_snapshot/NOTICE
+include third_party/droidasc_snapshot/src/main.rs third_party/droidasc_snapshot/src/census_tests.rs
+include third_party/droidasc_snapshot/tests/worker_cli.rs
+recursive-include src/droidasc_mcp/_vendor/axml *.xml *.json *.md LICENSE
+prune src/droidasc_mcp/_bin
+prune artifacts
+global-exclude *.apk *.xapk *.dex *.pyc
