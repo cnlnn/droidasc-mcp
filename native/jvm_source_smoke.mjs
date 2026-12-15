@@ -1,0 +1,108 @@
+// DROIDASC_MCP_VINEFLOWER_JAR=... node native/jvm_source_smoke.mjs BIN JDK_HOME
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import { fixtureEnv } from "./fixture-env.mjs";
+
+const binary = resolve(process.argv[2]);
+const jdk = resolve(process.argv[3] || process.env.JAVA_HOME);
+const jar = resolve(process.env.DROIDASC_MCP_VINEFLOWER_JAR);
+const jdkTool = name => join(jdk, "bin", name + (process.platform === "win32" ? ".exe" : ""));
+const hash = data => createHash("sha256").update(data).digest("hex");
+const fixtures = fileURLToPath(new URL("../tests/fixtures/java/jvm_source/", import.meta.url));
+const tmp = mkdtempSync(join(tmpdir(), "vf-accept-"));
+const base = "example/handoff/Variant.class";
+const inner = "example/handoff/Variant$Inner.class";
+const v11 = "META-INF/versions/11/" + base;
+const markers = [[base, "release-eight"], [inner, "exact-inner-member"], [v11, "release-eleven"]];
+
+async function verify(options, failure) {
+    const env = fixtureEnv(tmp, { DROIDASC_MCP_JAVA: jdkTool("java"), ...options });
+    const child = spawn(binary, [], { env, stdio: ["pipe", "pipe", "inherit"] });
+    const done = once(child, "close");
+    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+    let id = 0;
+    async function rpc(method, params) {
+        child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }) + "\n");
+        const reply = JSON.parse((await lines.next()).value);
+        assert.equal(reply.id, id);
+        assert(!reply.error, JSON.stringify(reply.error));
+        return reply.result;
+    }
+    async function call(name, args, expectedError = false) {
+        const result = await rpc("tools/call", { name, arguments: args });
+        assert.equal(Boolean(result.isError), expectedError, JSON.stringify(result).slice(0, 350));
+        return result.structuredContent;
+    }
+    try {
+        await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "vf", version: "1" } });
+        child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+        const tool = "apk_get_jvm_class_source";
+        for (const [file, prefix] of [["classes.jar", ""], ["lib.aar", "classes.jar!/"]]) {
+            const path = join(tmp, file);
+            const { analysis_id } = await call("load_artifact", { path });
+            if (failure) {
+                const q = { analysis_id, path: prefix + base };
+                const result = await call(tool, q, true);
+                assert.match(JSON.stringify(result), failure);
+                assert.equal((await call("apk_get_jvm_class_outline", q)).class_entry, base);
+                await call("close_artifact", { analysis_id });
+                break;
+            }
+            for (const [member, marker] of markers) {
+                const q = { analysis_id, path: prefix + member };
+                let page = await call(tool, { ...q, limit: 71 });
+                const digest = page.source_sha256;
+                let source = "";
+                assert(page.has_more);
+                assert.equal(page.source_reused, false);
+                const privateJar = join(tmp, "vineflower.jar");
+                renameSync(privateJar, privateJar + ".disabled");
+                for (;;) {
+                    assert.equal(page.class_entry, member);
+                    assert.equal(page.container_entry, prefix ? "classes.jar" : null);
+                    assert.equal(page.class_sha256, hash(readFileSync(join(tmp, "classes", member))));
+                    assert.equal(page.artifact_sha256, hash(readFileSync(path)));
+                    assert.equal(page.source_sha256, digest);
+                    assert.equal(page.backend, "vineflower");
+                    source += page.source;
+                    if (!page.has_more) break;
+                    assert.equal(page.next_offset, Array.from(source).length);
+                    page = await call(tool, { ...q, offset: page.next_offset, limit: 4096 });
+                    assert.equal(page.source_reused, true);
+                }
+                renameSync(privateJar + ".disabled", privateJar);
+                assert.equal(hash(source), digest);
+                assert.equal(page.total, Array.from(source).length);
+                for (const [, value] of markers) assert.equal(source.includes(value), value === marker);
+            }
+            await call(tool, { analysis_id, path: prefix + "missing.class" }, true);
+            await call("close_artifact", { analysis_id });
+        }
+    } finally {
+        child.stdin.end();
+        assert.equal((await done)[0], 0);
+    }
+}
+
+try {
+    mkdirSync(join(tmp, "classes/META-INF/versions/11"), { recursive: true });
+    execFileSync(jdkTool("javac"), ["--release", "8", "-d", "classes", join(fixtures, "base/Variant.java")], { cwd: tmp });
+    execFileSync(jdkTool("javac"), ["--release", "11", "-d", "classes/META-INF/versions/11", join(fixtures, "v11/Variant.java")], { cwd: tmp });
+    execFileSync(jdkTool("jar"), ["cf", "classes.jar", "-C", "classes", "."], { cwd: tmp });
+    execFileSync(jdkTool("jar"), ["cf", "lib.aar", "classes.jar"], { cwd: tmp });
+    await verify({}, /backend_unavailable/);
+    await verify({ DROIDASC_MCP_VINEFLOWER_JAR: jar, DROIDASC_MCP_MAX_OUTPUT_BYTES: "8" }, /output exceeds/);
+    const privateJar = join(tmp, "vineflower.jar");
+    copyFileSync(jar, privateJar);
+    await verify({ DROIDASC_MCP_VINEFLOWER_JAR: privateJar });
+    console.log("PASS six Vineflower selections, page reconstruction, missing backend, output budget");
+} finally {
+    rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
+}

@@ -1,0 +1,101 @@
+# DroidASC Native 1.0
+
+[English](README.md)
+
+运行 `droidasc-native`（Windows 为 `droidasc-native.exe`）默认通过 stdio 与 MCP 客户端通信。使用 Streamable HTTP 时，运行 `droidasc-native --http 8000`，连接 `http://127.0.0.1:8000/mcp`。接口不验证身份，只应在本机使用。
+
+Rust 程序可以直接读取 APK 和 DEX，无需安装 Python、Java 或 JADX。只有单独反编译 JVM class 时才需要 Java 和 Vineflower。
+
+从仓库根目录构建：
+
+```sh
+cargo build --locked --release --manifest-path native/Cargo.toml
+native/target/release/droidasc-native
+```
+
+## 会话与配置
+
+`DROIDASC_MCP_ALLOWED_ROOTS` 指定允许读取的目录。Linux 用冒号分隔，Windows 用分号分隔，默认值是进程的工作目录。请在受控环境中使用可信文件。
+
+每个 MCP 会话有独立的工作进程。`load_artifact` 创建文件快照并返回 `analysis_id`。同一会话里的查询共用这份快照。调用 `close_artifact` 或退出进程后，快照随之释放。取消执行中的请求会终止工作进程，原来的 ID 和分页游标也会失效，需要重新连接并打开文件。
+
+| 环境变量 | 默认值 | 限制范围 |
+| --- | ---: | --- |
+| `DROIDASC_MCP_MAX_APK_BYTES` | 2 GiB | 输入文件大小和各个 DEX 的累计大小 |
+| `DROIDASC_MCP_MAX_DEX_SESSION_BYTES` | 4 GiB | 单个工作进程的快照、DEX 缓存、引用结果和 JVM 临时文件 |
+| `DROIDASC_MCP_TIMEOUT_SECONDS` | 120 | 单次请求的超时秒数 |
+| `DROIDASC_MCP_MAX_WORKER_MEMORY_BYTES` | 2 GiB | Linux 工作进程的虚拟地址空间 |
+
+`server_status` 中的 `private_bytes` 统计私有文件的字节数，不能用它估算进程的常驻内存。
+
+## 工具
+
+| 用途 | MCP 工具 |
+| --- | --- |
+| 会话 | `server_status`, `load_artifact`, `close_artifact`, `apk_get_summary` |
+| 文件与差异 | `apk_list_entries`, `apk_get_resource_content`, `apk_list_native_libraries`, `apk_diff`, `apk_diff_entries` |
+| 清单与签名 | `apk_get_manifest`, `apk_get_bundle_manifest`, `apk_get_signing_info` |
+| 资源 | `apk_list_resources`, `apk_get_resource_values`, `apk_get_resource_xml` |
+| DEX 声明 | `apk_list_classes`, `apk_get_class_outline`, `apk_list_methods`, `apk_get_class_hierarchy`, `apk_search_members` |
+| 源码与指令 | `apk_get_class_source`, `apk_disassemble_method`, `apk_search_method_bodies` |
+| 字符串 | `apk_search_strings`, `apk_get_string_constants`, `apk_find_string_references` |
+| 引用与调用 | `apk_find_references`, `apk_find_method_references`, `apk_find_field_references`, `apk_find_type_instructions`, `apk_get_call_graph` |
+| JVM 类 | `apk_list_jvm_classes`, `apk_get_jvm_class_outline`, `apk_get_jvm_class_source` |
+
+## 类名、方法与分页
+
+命令行只传文件路径时，程序以 JSON 列出前 200 个类。再传一个类描述符可以查看整类；最后加上完整的方法描述符可以只看一个方法。描述符包含分号和括号，建议用单引号包起来。
+
+```sh
+./droidasc-native sample.apk 'Lorg/example/Foo;' 'Lorg/example/Foo;->run(I)V'
+```
+
+MCP 的 `class_name` 接受 `org.example.Foo`、`org/example/Foo` 或 `Lorg/example/Foo;`。反汇编和调用图可以传完整的 `method_descriptor`，也可以传 `class_name` 和 `method_name`，遇到重载再用 `descriptor` 指定签名，例如 `(I)V`。
+
+调用图默认展开一层。传完整方法描述符时默认返回被调用方，拆开传参时默认分别返回调用方和被调用方。可用 `direction` 指定 `callers` 或 `callees`。调用图保留递归边，但同一节点只展开一次。图中的目标来自指令，不能据此确定运行时调用的是哪个实现。
+
+- 游标分页：把 `next_cursor` 传给下一次请求的 `cursor`。保持工具、ID 和筛选条件不变，可以调整每页条数。
+- 偏移分页：将 `next_offset` 作为下次的 `offset`，直到返回 null。不要同时传游标和偏移量。源码偏移按 Unicode 码点计算，每个 ID 只缓存最近一次请求的源码。
+- 文件内容：`data_base64` 是当前页，`next_byte_offset` 是下一页的字节偏移，摘要对应整个文件。
+
+## Java 和 Kotlin 源码
+
+`apk_get_class_source` 默认输出一个 DEX 类的 Java 风格源码。传 `method_descriptor` 可只查看选定方法。下列选项用于整类请求，按需选择一种：
+
+| 选项 | 返回内容 |
+| --- | --- |
+| `include_nested=true` | 当前类及能确认归属的内部类。各类保留二进制名称，在同一 Java 文件中并列声明。 |
+| `include_enclosing=true` | 从内部类向上查找最外层宿主。响应中 `class_name` 指向宿主，`requested_class` 是原请求类。 |
+| `nested_classes=true` | 尝试在宿主内部声明成员类。无法核实嵌套关系时，`source_unit.layout` 回退到 `package_companions`。 |
+| `inline_anonymous=true` | 在创建位置还原匿名对象。若无法确认构造过程和捕获变量，则保留单独的类。 |
+| `source_language="kotlin"` | 只处理单个 Kotlin 类，不与上面的选项混用。 |
+
+`origin` 包含 DEX 记录的源文件名，以及可用的 Kotlin 元数据和外层声明。`source_unit.members` 记录各成员所在的 DEX 和源码范围。嵌套布局下，父类和子类的范围可以重叠。`selected_member` 从 0 开始计数。
+
+类名中的 `$` 不能证明嵌套关系。普通内部类需要可追溯的外层声明。缺少这类元数据的单抽象方法适配器还要检查构造调用、接口、捕获字段和回调目标。检查范围限于当前输入，外部调用、动态加载和运行时拼接的反射名称可能无法识别。
+
+Kotlin 输出支持部分 final 类、简单构造器、默认访问器及类型为 `Int`、`Boolean`、`String`、`String?` 的属性，还可还原部分整数运算、分支和 `when` 表达式。元数据与实际指令不一致，或遇到不支持的实现时，工具会返回错误。
+
+## 合成方法和名称
+
+Java 无法直接表示的名字会加上 `$dex$` 前缀并转义。查询方法和引用时仍要用原始 DEX 名称。枚举常量顺序、构造参数和初始化过程都能确认时，整类输出使用 `enum`，否则保留底层实现。
+
+有些合成方法在虚拟机中可调用，但 `javac` 会隐藏它们。无法直接还原原表达式时，整类 Java 输出可能带有 `Java only: exact DEX calls`。这段辅助代码按原类名、方法名和签名使用 `MethodHandles.lookup()` 与 `invokeExact`，不绕过访问检查。运行生成的代码时仍要有原始方法和支持方法句柄的虚拟机。这些辅助方法不会出现在 DEX 调用图中。
+
+## 搜索、资源与签名
+
+字符串搜索使用字面量。字符串引用区分大小写，字符串池和指令搜索忽略大小写。类列表先按区分大小写的描述符前缀筛选，再按不区分大小写的 `query` 搜索。引用工具逐条返回指令位置，同一个方法里多次引用会有多条记录。
+
+使用 `include_xml=true` 获取清单 XML。资源表可能同时包含多种设备配置的值，不能据此断定设备最终采用哪一个。签名信息只列出元数据，不验证签名。
+
+资源模板为 `artifact://{analysis_id}/manifest.xml` 和 `artifact://{analysis_id}/class/{class_name}`。类名可以写成点分形式，也可以对完整描述符做百分号编码。提示模板有 `artifact_triage`、`trace_behavior`、`compare_artifacts`，只返回文本。
+
+## 可选工具
+
+- JVM 源码：将 `DROIDASC_MCP_JAVA` 指向 Java 可执行文件，将 `DROIDASC_MCP_VINEFLOWER_JAR` 指向可信的 Vineflower JAR。用 `apk_list_jvm_classes` 返回的路径选择 class。服务不会自行下载依赖。
+- 单类复编：`node native/relink.mjs app.apk 'Lexample/ScreenKt;' new-output-dir`。需要 JDK、Android SDK、dexlib2 和 ASM，配置见[复编参数](README.md#optional-apk-recompilation)。Relink 会调整编译器看到的声明，结果单独统计。
+- 测试与打包：从仓库根目录运行 `node native/check.mjs path/to/fixture.apk`。使用 `node native/package.mjs BINARY FIXTURE_APK OUTPUT_DIR` 在当前平台打包，再用 `node native/verify-package.mjs OUTPUT_DIR FIXTURE_APK RECEIPT_JSON` 复验解压后的程序。
+
+## 来源与许可
+
+`radguard/` 基于 [RadGuard](https://github.com/MG1937/radguard/tree/6535e121a5923b54111619001de7f25872575895)，按 Apache-2.0 许可使用。修改涉及 DEX 041、方法选择、类型描述符、控制流和 Java 输出。详见[上游许可](https://github.com/MG1937/radguard/blob/6535e121a5923b54111619001de7f25872575895/LICENSE)。

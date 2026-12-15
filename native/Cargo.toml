@@ -1,0 +1,32 @@
+[workspace]
+members = [".", "radguard"]
+default-members = ["."]
+resolver = "3"
+
+[package]
+name = "droidasc-native"
+version = "1.0.0-rc.1"
+edition = "2024"
+license = "Apache-2.0"
+
+[dependencies]
+base64 = "0.22"
+percent-encoding = "2"
+rmcp = {version="3", features=["server","client","transport-io","transport-streamable-http-server"]}
+axum = "0.8"
+sha1 = "0.10"
+simd-adler32 = "0.3"
+tokio = {version="1", features=["macros","rt-multi-thread","process","time"]}
+serde = {version="1", features=["derive"]}
+serde_json = "1"
+sha2 = "0.10"
+zip = {version="4", default-features=false, features=["deflate"]}
+tempfile = "3"
+anyhow = "1"
+radguard = {path="radguard"}
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = {version="0.61", features=["Win32_Foundation","Win32_Security","Win32_System_JobObjects","Win32_System_Threading"]}

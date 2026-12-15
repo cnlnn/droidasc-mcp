@@ -1,0 +1,79 @@
+droidasc-mcp
+
+The caller grouping in src/droidasc_mcp/reference_groups.py is adapted from
+aimardcr/asc-mcp, licensed under the Apache License, Version 2.0.
+
+Upstream: https://github.com/aimardcr/asc-mcp
+Revision: 848c711f1d80a1c2577283f1fa5f475ff734aa40
+Source: asc_mcp/analysis/asc_handler.py, AscHandler.findrefs_structured
+
+Modifications retain droidasc-mcp's canonical caller/DEX identities and original
+evidence fields, and group contiguous caller runs for ordered bounded pages.
+Targets use first-appearance table indices and shared offset units live in group headers.
+The Apache License, Version 2.0 is reproduced in LICENSE.
+
+The AnalysisSession record and artifact inventory/capability flow in
+src/droidasc_mcp/analysis_session.py are adapted from asc_mcp/sessions.py,
+AnalysisSession and SessionRegistry.open, at the same upstream revision.
+Handle formatting in AnalysisSession.handle and service.close_artifact is adapted
+from asc_mcp/server.py, load_artifact and close_artifact.
+The corresponding server tools, apk_get_summary, apk_get_manifest,
+apk_list_entries, apk_get_resource_content and apk_get_signing_info retain
+the upstream handle-oriented call pattern and matching argument names.
+Adapted interfaces use existing bounded offset/byte continuations and the
+128 KiB read cap, rather than upstream cursor and whole-document responses.
+
+Modifications use supervised immutable snapshots and existing archive validation;
+the registry lifecycle is integrated into DexSessions rather than a separate
+registry. Snapshot and lazy DEX reservations, pinning, expiry, cancellation and
+cleanup share the existing session owner. Content hashes bind archive reads and
+lazy preparation to the loaded artifact, retaining original-path provenance.
+
+The handle-oriented DEX wrappers in src/droidasc_mcp/focused_tools.py adapt
+asc_mcp/server.py's apk_list_classes, class/source/structure tools, searches,
+disassembly and call graph at the same revision. Query dispatch uses the existing
+native session implementation rather than upstream worker/locator internals.
+Modifications retain bounded offset pages, exact full identities, grouped cursors,
+explicit overload errors and graph budgets. Partial/fuzzy member matching uses
+apk_search_references; exact method/field tools retain precise selectors. Literal
+string queries are passed unchanged to the native backend rather than regex-escaped.
+Additional focused adapters retain every legacy DEX operation and broad type scope.
+
+The AAB union traversal in src/droidasc_mcp/containers.py follows the all-DEX
+enumeration behavior of asc_mcp/analysis/artifact_handler.py,
+_parse_cd_dex_entries and ArtifactHandler class enumeration, at the same revision.
+Modifications use the existing validated ZIP inventory and explicit module
+selection rather than the raw central-directory reader. Module policy, bounded
+per-module metadata routing and duplicate-class rejection are receiving-side
+extensions; upstream's silent duplicate collapse is not retained.
+
+The DEX 041 logical-offset traversal and selected-header addressing in
+src/droidasc_mcp/dex_container.py, native_dex.py and dex_views.py adapt
+asc_mcp/analysis/dex_container.py, dex041_logical_offsets and
+normalize_dex041_logical, at the same revision. Receiving-side changes retain
+strict complete-container validation and read the selected header in place,
+without relocating physical data or rewriting the original header bytes.
+The public ASC source handoff streams the upstream selected-header copy into a
+bounded query-owned ZIP; explicit Java and legacy-reference handoffs retain the
+existing bounded dexlib2 standalone conversion with separate view provenance.
+
+third_party/droidasc_sourcefixes contains a downstream source compatibility build
+of MG1937/ASC, based on the official droidasc 0.1.2.post3 source distribution and
+reviewed upstream revision 9216fe234e1fc80f3148ca42e361e67e3174d0e2.
+Upstream: https://github.com/MG1937/ASC
+The original Apache-2.0 LICENSE and bundled dadguard/Androguard copyright notices
+are retained there. PROVENANCE.md and manifest.json identify the source archive
+and local changes: lazy annotation-directory resolution and original class-type
+identities in source tokens, with the released dadguard files unchanged.
+The corresponding prepared contribution patches and original license are retained
+in scripts/upstream_sourcefixes for offline reproduction and upstream review.
+
+src/droidasc_mcp/_vendor/axml contains a private adaptation of androguard/axml
+0.0.2, licensed under Apache-2.0. Upstream: https://github.com/androguard/axml
+Its original license and resource data are retained. The bundled PROVENANCE.md
+and scripts/vendor_axml.py describe the verified wheel and local changes.
+
+The native Rust renderer incorporates modified portions of RadGuard
+(https://github.com/MG1937/radguard), licensed under Apache-2.0.
+The upstream revision, downstream changes and attribution are described
+in native/README.md. Native packages include LICENSE.radguard.
