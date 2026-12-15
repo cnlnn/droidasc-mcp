@@ -44,6 +44,8 @@ Open the archive with `load_artifact`, then pass its `analysis_id` to `apk_list_
 
 The [source build](native/README.md#optional-jvm-source) supports CFR on JDK 8 and 11 and Vineflower on JDK 17, 21 and 25. The RC1 downloads predate CFR support and the Windows Java path fix.
 
+The source build also indexes JVM method calls, field reads and writes, and direct inheritance without a JDK. See [DEX and JVM queries](native/README.md#dex-and-jvm-queries) for graph selectors and source export.
+
 ## Inspect an APK
 
 1. Call `load_artifact` with `{"path":"/srv/apks/sample.apk"}`. Keep the returned `analysis_id` for this session.
@@ -66,7 +68,7 @@ The first command lists up to 200 classes. The next two print a class and a sing
 
 Java is the default, including for Kotlin bytecode. Try `nested_classes=true` for an inner class or `source_language="kotlin"` for a supported Kotlin class. These are separate modes. When the source and the disassembly disagree, use the DEX instructions. The call graph shows declared targets, not runtime dispatch.
 
-On a fixed set of 236 F-Droid and Termux classes, `javac` compiled **222** individually. Of those, **30** use method handles to call synthetic methods hidden by `javac`. That leaves **192** without this fallback. These are class-level results, not an APK rebuild. [Test conditions](native/quality.md) · [Results](https://github.com/cnlnn/droidasc-mcp/releases/download/v1.0.0-rc.1/acceptance.json)
+On a fixed set of 236 F-Droid and Termux classes, `javac` compiled **224** individually from the source build, compared with **222** from RC1. Both builds compiled **192** without method handles. These are class-level results, not an APK rebuild. [Test conditions](native/quality.md) · [RC1 results](https://github.com/cnlnn/droidasc-mcp/releases/download/v1.0.0-rc.1/acceptance.json)
 
 ## Build from source
 

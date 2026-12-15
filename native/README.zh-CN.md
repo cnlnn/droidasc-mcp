@@ -41,6 +41,26 @@ native/target/release/droidasc-native
 | 字符串 | `apk_search_strings`, `apk_get_string_constants`, `apk_find_string_references` |
 | 引用与调用 | `apk_find_references`, `apk_find_method_references`, `apk_find_field_references`, `apk_find_type_instructions`, `apk_get_call_graph` |
 | JVM 类 | `apk_list_jvm_classes`, `apk_get_jvm_class_outline`, `apk_get_jvm_class_source` |
+| DEX 和 JVM | `get_class_hierarchy`, `get_call_graph`, `find_references`, `search_symbols` |
+| 源码查询 | `search_source`, `get_decompilation_diagnostics`, `export_sources` |
+
+## DEX 和 JVM 查询
+
+混合归档用 `domain` 选择 `dex` 或 `jvm`，默认优先直接包含的 DEX。JVM 关系索引在首次查询时构建，关闭句柄时释放，不启动 Java。同一类存在多个版本时，用 `apk_list_jvm_classes` 返回的 `path` 指定图的起点。以下是 `get_call_graph` 的参数示例：
+
+```json
+{"analysis_id":"1","domain":"jvm","method_descriptor":"Lorg/example/Widget;->draw(I)V","direction":"both","depth":2}
+```
+
+JVM 关系记录字节码偏移和指令中的符号目标，不代表运行时分派。反向引用包含各个物理版本。跨类目标有多个定义时不继续展开，未解析的 `invokedynamic` 单独计数。JVM 类型引用目前只统计字段和方法指令中的所属类。
+
+`search_source` 按 `query` 字面值匹配源码行，用 `class_name` 指定 DEX 类或用 `path` 指定 JVM 类。用 `next_offset` 翻页。省略类选择器时，可从 `class_offset: 0` 开始，读完当前类后按 `next_class_offset` 继续。`get_decompilation_diagnostics` 报告源码中的回退标记，不代表编译结果。
+
+`export_sources` 只返回文本，不在服务端写文件。源码仓库提供导出客户端，目标目录必须不存在。省略 `--package` 导出全部类。查看 `manifest.json` 可核对文件哈希、原始选择器和失败记录。导出 JVM 源码需配置反编译后端。
+
+```sh
+node native/export-sources.mjs sample.apk new-directory --package org.example
+```
 
 ## 类名、方法与分页
 

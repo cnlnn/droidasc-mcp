@@ -32,7 +32,7 @@ pub fn class_descriptor(input: &str) -> Result<String> {
     Ok(format!("L{};", body.replace('.', "/")))
 }
 
-fn exact_method(
+pub(crate) fn exact_method(
     exact: &str,
     class: Option<&str>,
     name: Option<&str>,
@@ -187,7 +187,7 @@ impl Directory {
     pub fn keys(&self) -> impl Iterator<Item = &String> {
         self.owners.iter().map(|(name, _)| name)
     }
-    fn matching(&self, prefix: &str) -> &[(String, usize)] {
+    pub(crate) fn matching(&self, prefix: &str) -> &[(String, usize)] {
         if prefix.is_empty() {
             return &self.owners;
         }

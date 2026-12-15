@@ -138,7 +138,7 @@ impl MethodWriter<'_> {
         let exact = self
             .exact_calls
             .as_deref_mut()
-            .and_then(|links| links.record(self.dex?, self.current_class, call));
+            .and_then(|links| links.record(self.dex?, self.current_class, call, self.bridges));
         if let Some(prefix) = &exact {
             self.write(prefix);
             self.write_called_method(method);

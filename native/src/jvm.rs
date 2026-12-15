@@ -1,4 +1,6 @@
-//! Physical JVM declarations only. Never load the class or resolve a host classpath.
+//! Physical JVM entries. Never load the class or resolve a host classpath.
+pub(crate) mod index;
+mod relations;
 use crate::artifact::{Artifact, Snapshot};
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
@@ -62,6 +64,7 @@ enum Constant<'a> {
     Other,
     Class(u16),
     Text(&'a [u8]),
+    Pair(u8, u16, u16),
 }
 
 struct Pool<'a>(Vec<Constant<'a>>);
@@ -78,9 +81,10 @@ impl<'a> Pool<'a> {
                     Constant::Text(r.take(size)?)
                 }
                 7 => Constant::Class(r.word()?),
+                tag @ (9..=12 | 18) => Constant::Pair(tag, r.word()?, r.word()?),
                 tag => {
                     let size = match tag {
-                        3 | 4 | 9..=12 | 17 | 18 => 4,
+                        3 | 4 | 17 => 4,
                         5 | 6 => {
                             entries.push(Constant::Other);
                             ensure!(entries.len() < count, "missing reserved constant slot");

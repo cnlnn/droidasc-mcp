@@ -299,6 +299,15 @@ fn expression(words: &[u16], regs: u16, params: &[(&str, char)], ret: &str) -> R
             _ => bail!("expected Kotlin branch terminator"),
         };
         let a = test >> 8;
+        let value = operand(arm, output, &param, ret)?;
+        if matches!(op, 0x38 | 0x39)
+            && let Ok(flag) = param(a, "Z")
+        {
+            let negation = if op == 0x38 { "" } else { "!" };
+            write!(result, "if ({negation}{flag}) {value} else ")?;
+            tail = rest;
+            continue;
+        }
         let (left, right) = if op < 0x38 {
             (param(a & 15, "I")?, param(a >> 4, "I")?)
         } else {
@@ -306,7 +315,6 @@ fn expression(words: &[u16], regs: u16, params: &[(&str, char)], ret: &str) -> R
         };
         // The DEX jump selects the else arm, so negate the comparison.
         let operator = ["!=", "==", ">=", "<", "<=", ">"][usize::from((op - 0x32) % 6)];
-        let value = operand(arm, output, &param, ret)?;
         write!(result, "if ({left} {operator} {right}) {value} else ")?;
         tail = rest;
     }
@@ -326,7 +334,7 @@ fn operand<'a>(
     let a = first >> 8;
     let op = first & 255;
     ensure!(
-        dest == if matches!(op, 0x01 | 0x12 | 0xd0 | 0xd2) {
+        dest == if matches!(op, 0x01 | 0x12 | 0x7b | 0x7c | 0xb0..=0xba | 0xd0..=0xd7) {
             a & 15
         } else {
             a
@@ -339,22 +347,44 @@ fn operand<'a>(
         (19, [_, x]) => *x as i16 as i32,
         (20, [_, lo, hi]) => i32::from(*lo) | (i32::from(*hi) << 16),
         (21, [_, hi]) => i32::from(*hi) << 16,
-        (0x90..=0x92, [_, v]) if ret == "I" => {
-            let operator = ["+", "-", "*"][usize::from(op - 0x90)];
-            return Ok(format!(
-                "{} {operator} {}",
-                param(v & 255, "I")?,
-                param(v >> 8, "I")?
-            ));
-        }
-        (0xd0 | 0xd2 | 0xd8 | 0xda, [_, v]) if ret == "I" => {
-            let (reg, k) = if op >= 0xd8 {
-                (v & 255, (*v as i16) >> 8)
+        (0x7b | 0x7c, [_]) if ret == "I" => {
+            let x = param(a >> 4, "I")?;
+            return Ok(if op == 0x7b {
+                format!("-{x}")
             } else {
-                (a >> 4, *v as i16)
+                format!("{x}.inv()")
+            });
+        }
+        (0x90..=0x9a | 0xb0..=0xba | 0xd0..=0xe2, _) => {
+            // The four DEX integer formats share the same operation order.
+            let (index, left, right, literal) = match (op, body) {
+                (0x90..=0x9a, [_, v]) => (op - 0x90, v & 255, v >> 8, None),
+                (0xb0..=0xba, [_]) => (op - 0xb0, a & 15, a >> 4, None),
+                (0xd0..=0xd7, [_, v]) => (op - 0xd0, a >> 4, 0, Some(*v as i16)),
+                (0xd8..=0xe2, [_, v]) => (op - 0xd8, v & 255, 0, Some((*v as i16) >> 8)),
+                _ => bail!("invalid integer operation length"),
             };
-            let operator = if op & 2 == 0 { "+" } else { "*" };
-            return Ok(format!("{} {operator} {k}", param(reg, "I")?));
+            let operator = [
+                "+", "-", "*", "/", "%", "and", "or", "xor", "shl", "shr", "ushr",
+            ][usize::from(index)];
+            ensure!(
+                ret == "I" || (ret == "Z" && matches!(index, 5..=7)),
+                "invalid Kotlin operator type"
+            );
+            let x = param(left, ret)?;
+            let Some(k) = literal else {
+                return Ok(format!("{x} {operator} {}", param(right, ret)?));
+            };
+            if ret == "Z" {
+                ensure!(matches!(k, 0 | 1), "invalid boolean literal");
+                return Ok(format!("{x} {operator} {}", k == 1));
+            }
+            // rsub-int reverses the usual source and literal.
+            return Ok(if index == 1 {
+                format!("{k} - {x}")
+            } else {
+                format!("{x} {operator} {k}")
+            });
         }
         _ => bail!("unsupported Kotlin instruction sequence"),
     };
@@ -471,6 +501,26 @@ pub fn render(dex: &DexFile<'_>, class: &ClassDef) -> Result<SourceOutput> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn integer_formats_and_boolean_edges() {
+        let p = [("x", 'I'), ("y", 'I')];
+        let expr = |code: &[u16]| expression(code, 4, &p, "I").unwrap();
+        assert_eq!(expr(&[0x009a, 0x0302, 0x000f]), "x ushr y");
+        assert_eq!(expr(&[0x32b7, 0x020f]), "x xor y");
+        assert_eq!(expr(&[0x20d1, 500, 0x000f]), "500 - x");
+        assert_eq!(expr(&[0xd9, 0xfb02, 0x000f]), "-5 - x");
+        assert_eq!(
+            expression(
+                &[0x0238, 4, 0x1012, 0x000f, 0x0012, 0x000f],
+                3,
+                &[("ok", 'Z')],
+                "I"
+            )
+            .unwrap(),
+            "if (ok) 1 else 0"
+        );
+        assert!(expression(&[0x0090, 0x0302, 0x000f], 4, &p, "Z").is_err());
+    }
     #[test]
     fn ordered_branches_validate_both_edges() {
         let params = [("x", 'I'), ("y", 'I')];

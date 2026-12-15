@@ -44,6 +44,8 @@ Windows 下，JSON 中的路径可写成 `C:\\Tools\\DroidASC\\droidasc-native.e
 
 [源码构建版](native/README.zh-CN.md) 可在 JDK 8、11 上使用 CFR，在 JDK 17、21、25 上使用 Vineflower。RC1 下载包不含 CFR 支持和 Windows Java 路径修复。
 
+源码构建版还能查询 JVM 方法调用、字段读写和直接继承关系，不需要 JDK。调用图参数与源码导出示例见 [DEX 和 JVM 查询](native/README.zh-CN.md#dex-和-jvm-查询)。
+
 ## 查看一个 APK
 
 1. 调用 `load_artifact`，传入 `{"path":"/srv/apks/sample.apk"}`。记下返回的 `analysis_id`，后续调用在同一会话中使用这个 ID。
@@ -66,7 +68,7 @@ Windows 下，JSON 中的路径可写成 `C:\\Tools\\DroidASC\\droidasc-native.e
 
 默认输出 Java 风格的源码，即使原程序用 Kotlin 编写。查看内部类时可以选 `nested_classes=true`；要尝试还原 Kotlin，单独选 `source_language="kotlin"`。源码与指令不一致时，以 DEX 指令为准。调用图显示指令中声明的目标，运行时实际调用的实现可能不同。
 
-在 F-Droid 和 Termux 的 236 个固定样本中，**222 个类**能分别通过 `javac` 编译。其中 **30 个**通过方法句柄调用编译器隐藏的合成方法，不用这项回退的有 **192 个**。这项测试不代表整个 APK 能重新构建。[测试方法](native/quality.zh-CN.md) · [验收数据](https://github.com/cnlnn/droidasc-mcp/releases/download/v1.0.0-rc.1/acceptance.json)
+在 F-Droid 和 Termux 的 236 个固定样本中，源码构建版有 **224 个类**能分别通过 `javac` 编译，RC1 为 **222 个**。排除方法句柄回退后，两版均为 **192 个**。这项测试不代表整个 APK 能重新构建。[测试方法](native/quality.zh-CN.md) · [RC1 验收数据](https://github.com/cnlnn/droidasc-mcp/releases/download/v1.0.0-rc.1/acceptance.json)
 
 ## 从源码构建
 

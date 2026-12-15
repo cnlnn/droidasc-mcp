@@ -46,6 +46,28 @@ running request also stops the worker. Reconnect and reopen the file.
 | Strings | `apk_search_strings`, `apk_get_string_constants`, `apk_find_string_references` |
 | References and calls | `apk_find_references`, `apk_find_method_references`, `apk_find_field_references`, `apk_find_type_instructions`, `apk_get_call_graph` |
 | JVM classes | `apk_list_jvm_classes`, `apk_get_jvm_class_outline`, `apk_get_jvm_class_source` |
+| DEX and JVM | `get_class_hierarchy`, `get_call_graph`, `find_references`, `search_symbols` |
+| Rendered source | `search_source`, `get_decompilation_diagnostics`, `export_sources` |
+
+## DEX and JVM queries
+
+Choose `domain: "dex"` or `"jvm"` for mixed archives. Direct DEX entries take precedence by default. JVM queries build an index on the first request for a handle; they do not launch Java. Use the exact `path` from `apk_list_jvm_classes` for a graph root with multiple definitions. A call to `get_call_graph` looks like this:
+
+```json
+{"analysis_id":"1","domain":"jvm","method_descriptor":"Lorg/example/Widget;->draw(I)V","direction":"both","depth":2}
+```
+
+JVM edges record byte offsets and symbolic targets, not runtime implementations. Incoming references span physical versions. Ambiguous external definitions are not expanded. The result counts unresolved `invokedynamic` sites separately. JVM type references cover owners of field and method instructions, not arbitrary type mentions.
+
+Use `search_source` with a literal `query` and a DEX `class_name` or JVM `path`. Page through matching lines with `next_offset`. Without a selector, start at `class_offset: 0` and follow `next_class_offset` after each class. `get_decompilation_diagnostics` reports source markers, not a compilation verdict.
+
+`export_sources` returns text pages without writing server files. The source checkout includes a client for saving all classes or a package:
+
+```sh
+node native/export-sources.mjs sample.apk new-directory --package org.example
+```
+
+The output directory must not exist. Inspect `manifest.json` for selectors, file hashes and any failures. JVM rendering needs the [optional backend](#optional-jvm-source).
 
 ## Selectors and paging
 

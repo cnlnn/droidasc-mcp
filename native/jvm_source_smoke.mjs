@@ -84,6 +84,13 @@ async function verify(options, failure) {
                 }
                 renameSync(privateJar + ".disabled", privateJar);
                 assert.equal(hash(source), digest);
+                const info = await call("get_decompilation_diagnostics", q);
+                assert.equal(info.source_sha256, digest);
+                assert.equal(info.backend, backend);
+                const hits = await call("search_source", {...q, query: marker});
+                assert(hits.items.some(line => line.text.includes(marker)));
+                const exported = await call("export_sources", {...q, limit: 16});
+                assert.equal(exported.source, Array.from(source).slice(0,16).join(""));
                 assert.equal(page.total, Array.from(source).length);
                 for (const [, value] of markers) assert.equal(source.includes(value), value === marker);
             }

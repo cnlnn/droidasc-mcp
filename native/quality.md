@@ -2,6 +2,10 @@
 
 [简体中文](quality.zh-CN.md) · [Download the test results](https://github.com/cnlnn/droidasc-mcp/releases/download/v1.0.0-rc.1/acceptance.json)
 
+## Source build after RC1
+
+Using the same inputs and compiler settings below, 224/236 classes compiled individually, including 33/37 difficult cases. The two additional passes both use method handles. The count without handles stayed at 192/236 and the nested result at 137/164 unique roots. Five source files changed; no previously passing class failed. The 12 remaining failures produced 34 compiler diagnostics. These measurements do not establish runtime equivalence.
+
 ## 1.0.0-rc.1, 2026-12-15
 
 We used Java 17, Android SDK 35 and the original DEX declarations for 128 F-Droid and 108 Termux classes.

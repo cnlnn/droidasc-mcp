@@ -26,6 +26,12 @@ class Arithmetic {
     fun add(left: Int, right: Int): Int = left + right
     fun difference(left: Int, right: Int): Int = left - right
     fun product(left: Int, right: Int): Int = left * right
+    fun mask(x: Int): Int = x and 255
+    fun reverse(x: Int): Int = 7 - x
+    fun complement(x: Int): Int = x.inv()
+    fun shift(x: Int, y: Int): Int = x ushr y
+    fun combine(x: Int, y: Int): Int = x xor y
+    fun choose(flag: Boolean, x: Int, y: Int): Int = if (flag) x else y
     fun offset(value: Int): Int = value + 7
     fun sign(x: Int): Int = if (x < 0) -1 else 1
     fun compare(x: Int, y: Int): Int = if (x < y) -1 else if (x > y) 1 else 0
@@ -145,8 +151,10 @@ public class Check {
         System.out.println(a.seven()+" "+a.truth()+" "+a.identity(false)+" "+a.identity(true));
         int[] values = {Integer.MIN_VALUE, -9, 0, 5, Integer.MAX_VALUE};
         for (int x: values) {
+            System.out.println(a.mask(x)+" "+a.reverse(x)+" "+a.complement(x));
             System.out.println(a.offset(x)+" "+a.sign(x)+" "+a.adjust(x));
             for (int y: values) {
+                System.out.println(a.shift(x,y)+" "+a.combine(x,y)+" "+a.choose(x>y,x,y));
                 System.out.println(a.add(x,y)+" "+a.difference(x,y)+" "+a.product(x,y));
                 System.out.println(a.compare(x,y)+" "+a.same(x,y)+" "+a.larger(x,y));
             }
@@ -158,7 +166,7 @@ public class Check {
     const baseline=check("original.jar");
     assert.match(baseline,/^7 true false true/);
     const comparisons=baseline.trim().split(/\s+/).length;
-    assert.equal(comparisons,169);
+    assert.equal(comparisons,259);
     assert.equal(check("recovered.jar"),baseline);
     write("Properties.java",`import sample.Counter;
 import sample.Label;

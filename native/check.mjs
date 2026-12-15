@@ -54,6 +54,8 @@ run(process.execPath,"native/instructions_smoke.mjs",bin,fixture);
 run(process.execPath,"native/graph_smoke.mjs",bin,fixture);
 if(process.env.DROIDASC_MCP_VINEFLOWER_JAR || process.env.DROIDASC_MCP_CFR_JAR) run(process.execPath,"native/jvm_source_smoke.mjs",bin);
 run(process.execPath,"native/jvm_smoke.mjs",bin);
+run(process.execPath,"native/jvm_graph_smoke.mjs",bin);
+run(process.execPath,"--test","native/benchmark/catalog.test.mjs","native/benchmark/list-classes.test.mjs","native/export-sources.test.mjs");
 if(process.env.DEX041_FIXTURES){
     run(process.execPath,"native/dex041_smoke.mjs",bin,process.env.DEX041_FIXTURES);
 }else{

@@ -63,6 +63,23 @@ async function verify() {
             assert.deepEqual(listing.map(row => row.path).sort(), [base, inner, v11].map(s => prefix + s).sort());
             assert.equal((await call("apk_list_jvm_classes", {analysis_id, prefix: "example/handoff/Variant$"})).total, 1);
             assert.equal((await call("apk_list_jvm_classes", {analysis_id, offset: 3})).items.length, 0);
+            const target = {analysis_id, class_name:"example.handoff.Variant"};
+            await call("get_class_hierarchy", target, true);
+            const hierarchy = await call("get_class_hierarchy", {...target, path:prefix+v11});
+            assert.deepEqual(hierarchy.physical_definitions.sort(), [prefix+base,prefix+v11].sort());
+            const add = {analysis_id, method_descriptor:"Lexample/handoff/Variant;->add(I)I"};
+            await call("get_call_graph", add, true);
+            assert.equal((await call("get_call_graph", {...add,path:prefix+base})).total,0);
+            await call("get_call_graph", {...add,path:prefix+inner},true);
+            const fields = await call("find_references",{analysis_id,kind:"field",descriptor:"Lexample/handoff/Variant;->count:I"});
+            assert.deepEqual(fields.items.map(e=>e.opcode).sort(),["getfield","putfield"]);
+            assert(fields.items.every(e=>e.path===prefix+base));
+            const query={analysis_id,kind:"method",query:"marker",limit:1};
+            const first=await call("search_symbols",query);
+            assert.equal(first.total,3);
+            const second=await call("search_symbols",{...query,cursor:first.next_cursor});
+            assert.notEqual(second.items[0].path,first.items[0].path);
+            await call("search_symbols",{...query,query:"add",cursor:first.next_cursor},true);
             for (const entry of listing) {
                 const member = entry.class_entry;
                 const q = { analysis_id, path: entry.path };

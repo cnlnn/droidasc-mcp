@@ -18,6 +18,7 @@ mod search;
 mod signing;
 mod storage;
 mod text_search;
+mod unified;
 mod xml;
 use anyhow::{Context, Result};
 use artifact::Artifact;
@@ -267,7 +268,7 @@ impl Instructions {
 #[tool_router]
 impl Server {
     #[tool(
-        description = "Snapshot a local APK, ZIP, JAR, AAR or raw DEX. Only direct DEX entries support code queries."
+        description = "Snapshot a local APK, ZIP, JAR, AAR or raw DEX. Direct DEX and physical JVM classes use distinct symbol spaces."
     )]
     fn load_artifact(&self, Parameters(q): Parameters<Open>) -> CallToolResult {
         static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -568,6 +569,64 @@ impl Server {
         reply(self.with(&q.analysis_id, |a| a.jvm_outline(&q.path)))
     }
     #[tool(
+        description = "Direct parents and children. Use class_name and optionally a physical JVM path for duplicate classes."
+    )]
+    fn get_class_hierarchy(
+        &self,
+        Parameters(q): Parameters<unified::Query<Class>>,
+    ) -> CallToolResult {
+        reply(self.with(&q.target.analysis_id, |a| {
+            let class = dex::class_descriptor(&q.target.class_name)?;
+            if q.jvm(a)? {
+                a.jvm_relations()?.hierarchy(&class, q.path.as_deref())
+            } else {
+                a.hierarchy(&class)
+            }
+        }))
+    }
+    #[tool(
+        description = "Static call sites by method_descriptor Lowner;->name(args)return. Direction: callers, callees or both. JVM uses symbolic owners, not virtual dispatch."
+    )]
+    fn get_call_graph(&self, Parameters(q): Parameters<unified::Query<Graph>>) -> CallToolResult {
+        reply(self.with(&q.target.selector.analysis_id, |a| q.graph(a)))
+    }
+    #[tool(
+        description = "Find instruction references by kind (method, field, type) and exact descriptor. JVM type matches the owner of member operands."
+    )]
+    fn find_references(
+        &self,
+        Parameters(q): Parameters<unified::Query<Reference>>,
+    ) -> CallToolResult {
+        reply(self.with(&q.target.analysis_id, |a| q.references(a)))
+    }
+    #[tool(
+        description = "Search symbols by literal name. Kind: class, method, field or all. Choose domain dex or jvm for mixed inputs."
+    )]
+    fn search_symbols(&self, Parameters(q): Parameters<unified::Query<Search>>) -> CallToolResult {
+        reply(self.with(&q.target.analysis_id, |a| q.search(a)))
+    }
+    #[tool(
+        description = "Stream Java source as text, one class per page. Select class_name for DEX or path for JVM, or walk the inventory by class_offset. No files written on the server."
+    )]
+    fn export_sources(&self, Parameters(q): Parameters<unified::SourcePage>) -> CallToolResult {
+        reply(self.with(&q.analysis_id, |a| q.render(a)))
+    }
+    #[tool(
+        description = "Search a literal within one rendered DEX class or physical JVM path. Offsets count matching lines."
+    )]
+    fn search_source(&self, Parameters(q): Parameters<unified::SourceSearch>) -> CallToolResult {
+        reply(self.with(&q.source.analysis_id, |a| q.search(a)))
+    }
+    #[tool(
+        description = "Inspect rendering outcome, backend, source digest and fallback markers for a class. Does not invoke a compiler."
+    )]
+    fn get_decompilation_diagnostics(
+        &self,
+        Parameters(q): Parameters<unified::SourcePage>,
+    ) -> CallToolResult {
+        reply(self.with(&q.analysis_id, |a| q.diagnostics(a)))
+    }
+    #[tool(
         description = "List APK resource symbols and configuration variants by literal name or type/name prefix."
     )]
     fn apk_list_resources(&self, Parameters(q): Parameters<List>) -> CallToolResult {
@@ -708,31 +767,8 @@ impl Server {
         description = "Static call graph. Use method_descriptor (default callees) or class_name and method_name (default both). Optional descriptor selects an overload. Direction: callers, callees or both."
     )]
     fn apk_get_call_graph(&self, Parameters(q): Parameters<Graph>) -> CallToolResult {
-        let s = &q.selector;
-        reply(self.with(&s.analysis_id, |a| {
-            let target = s.resolve(a)?;
-            let mut graph = |direction: &str| {
-                a.call_graph(
-                    &target,
-                    direction,
-                    q.depth.unwrap_or(1),
-                    s.offset.unwrap_or(0),
-                    s.limit.unwrap_or(200),
-                )
-            };
-            match q
-                .direction
-                .as_deref()
-                .unwrap_or(if s.method_descriptor.is_some() {
-                    "callees"
-                } else {
-                    "both"
-                }) {
-                "both" => Ok(json!({"method_descriptor":target,"direction":"both",
-                    "callers":graph("callers")?,"callees":graph("callees")?})),
-                direction => graph(direction),
-            }
-        }))
+        let query = unified::Query::dex(q);
+        reply(self.with(&query.target.selector.analysis_id, |a| query.graph(a)))
     }
     #[tool(
         description = "Render one physical JVM class path as Java with Vineflower or CFR. Offsets count Unicode code points."

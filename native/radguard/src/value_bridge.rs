@@ -12,7 +12,7 @@ mod mask;
 pub(crate) mod class_name;
 
 pub fn is_candidate(owner: &str, name: &str, descriptor: &str) -> bool {
-    matches!(name, "constructor-impl" | "set-impl") || name.ends_with("$default")
+    crate::decompiler::exact_calls::candidate(name)
         || (name == "<init>" && descriptor.ends_with("ILkotlin/jvm/internal/DefaultConstructorMarker;)V"))
         || is_outline(owner, name)
 }
@@ -41,6 +41,7 @@ pub(crate) enum Plan {
 #[derive(Default)]
 pub struct Bridges {
     plans: HashMap<String, Plan>,
+    pub(crate) external: crate::decompiler::exact_calls::External,
     undeclared: std::collections::HashSet<String>,
 }
 
@@ -71,6 +72,9 @@ impl Bridges {
     }
     pub fn add(&mut self, dex: &DexFile<'_>, caller: &DexFile<'_>, name: &str) {
         let Some(class) = dex.class(name) else { return };
+        if !std::ptr::eq(dex, caller) {
+            self.external.collect(dex, class, name);
+        }
         let inert = crate::recovery::stateless_holder(dex, class);
 
         for method in &class.direct_methods {

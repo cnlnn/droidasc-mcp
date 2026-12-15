@@ -32,6 +32,23 @@ try {
     const graph = (method_descriptor,direction,depth,params={}) =>
         call(tool,{analysis_id,method_descriptor,direction,depth,...params});
     const incoming = await graph(marker,"callers",2);
+    assert.deepEqual(await call("get_call_graph",{analysis_id,method_descriptor:marker,direction:"callers",depth:2}),incoming);
+    const probe=base+"Probe;";
+    assert.deepEqual(await call("get_class_hierarchy",{analysis_id,class_name:probe}),
+        await call("apk_get_class_hierarchy",{analysis_id,class_name:probe}));
+    const {query_cache: firstCache, ...unified} = await call("find_references",{analysis_id,kind:"method",descriptor:marker});
+    const {query_cache: nextCache, ...legacy} = await call("apk_find_references",{analysis_id,kind:"method",descriptor:marker});
+    assert.deepEqual(unified, legacy);
+    assert.equal(nextCache.hit, firstCache.stored);
+    const classes=await call("search_symbols",{analysis_id,kind:"class",query:"Probe"});
+    assert(classes.items.some(c=>c.class_name===probe));
+    const source=await call("export_sources",{analysis_id,class_name:probe,limit:51});
+    assert.equal(source.next_offset,51);
+    const diagnostics=await call("get_decompilation_diagnostics",{analysis_id,class_name:probe});
+    assert.equal(diagnostics.source_sha256,source.source_sha256);
+    assert.equal(diagnostics.compiled,null);
+    const found=await call("search_source",{analysis_id,class_name:probe,query:"marker"});
+    assert(found.items.some(row=>row.text.includes("marker")));
     assert.equal(incoming.sha256,sha256);
     assert.equal(incoming.runtime_target_resolution,"not_performed");
     assert.equal(incoming.offset_unit,"code_units_from_method_start");
