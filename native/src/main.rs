@@ -4,6 +4,7 @@ mod artifact;
 mod bundle;
 mod cursor;
 mod dex;
+mod dex_symbols;
 mod diff;
 mod graph;
 mod instructions;
@@ -615,7 +616,7 @@ impl Server {
         reply(self.with(&q.target.page.analysis_id, |a| q.search(a)))
     }
     #[tool(
-        description = "Stream Java source as text, one class per page. Select class_name for DEX or path for JVM, or walk the inventory by class_offset. No files written on the server."
+        description = "Stream Java source as text. Select class_name for DEX or path for JVM, or walk by class_offset. DEX layout=project relocates unnamed types for joint compilation. Defaults to physical. No files written on the server."
     )]
     fn export_sources(&self, Parameters(q): Parameters<unified::SourcePage>) -> CallToolResult {
         reply(self.with(&q.analysis_id, |a| q.render(a)))

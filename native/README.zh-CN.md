@@ -67,7 +67,16 @@ JVM 符号、引用、继承和调用图查询支持 `jvm_release`。例如传�
 
 ```sh
 node native/export-sources.mjs sample.apk new-directory --package org.example
+node native/export-sources.mjs sample.apk project-directory --layout project
 ```
+
+默认的 `physical` 模式逐类输出。DEX 还支持 `layout: "project"`，把无包名的类和相应类型引用移到 `$dex$unnamed` 包，供多文件一起编译。原始 DEX 描述符、字符串常量和查询参数不变。每份源码使用独立子目录，保留 Java 文件名；映射见清单里的 `project.descriptor` 和 `project.java_name`。按包筛选不会自动补齐依赖。
+
+工程模式还检查同一 DEX 中相邻的对象分配和父类初始化。遇到被优化掉的子类构造器时，按实际调用签名生成委托构造器，标记为 `project_constructor`。调用方需要和还原后的子类一起编译。这不是原始 DEX 声明。
+
+`get_decompilation_diagnostics` 的 `declarations` 列出父类、接口、构造器数量、仅返回类型不同的重载，以及声明中引用的无包名类型。它不运行编译器。工程导出不生成 Android 构建项目，也不保证所有优化后的 DEX 都能还原成合法 Java。
+
+需要单独编译部分工程源码时，可用 JDK 17 和 ASM（含 asm-commons）转换 `DexHeaders.java` 生成的声明包：`java -cp "$ASM_CP" native/Relink.java --project-headers headers.jar project-headers.jar`。转换会调整名称和合成成员的可见性，不计入原始单类复编率。
 
 ## 类名、方法与分页
 

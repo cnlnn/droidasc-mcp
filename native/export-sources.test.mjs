@@ -69,3 +69,19 @@ test("exact selection rejects stalled source pages and conflicting arguments", a
     assert.equal(report.failures[0].selector, "a");
     assert.deepEqual(readdirSync(dest), ["manifest.json"]);
 });
+
+test("project filenames preserve Java names but not arbitrary paths", async t => {
+    const dest = output(t);
+    const keys = ["Lorg/demo/A;", "Lorg/demo/B;"];
+    const run = fixture(keys, page => ({...page, project:{
+        java_name: page.selector === keys[0] ? "org.demo.A" : "org.demo.CON",
+        descriptor: page.selector
+    }}));
+    const report = await exportSources(run, options(["in",dest,"--domain","dex","--package","org.demo","--layout","project"]));
+    assert.equal(report.files.length,1);
+    assert.equal(report.files[0].project.descriptor,keys[0]);
+    assert.match(report.files[0].file,/^[a-f0-9]{64}\/A.java$/);
+    assert.equal(readFileSync(join(dest,report.files[0].file),"utf8"),source);
+    assert.match(report.failures[0].error,/unsafe Java basename/);
+    assert.throws(()=>options(["in",dest,"--layout","project","--domain","jvm"]));
+});

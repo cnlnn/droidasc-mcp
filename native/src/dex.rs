@@ -249,6 +249,7 @@ fn normalize_links(source: &str, links: &mut [MemberReference]) -> Result<()> {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SourceMode {
     Physical,
+    Project,
     Companions,
     Enclosing,
     Nested,
@@ -348,19 +349,8 @@ impl Artifact {
         let name = name
             .filter(|s| !s.is_empty())
             .context("method_name required without method_descriptor")?;
-        let index = *self.directory()?.get(&owner).context("class not found")?;
-        let bytes = self.bytes(index)?;
-        let dex = DexFile::parse(&bytes)?;
-        let class = dex.class(&owner).context("class not found")?;
-        let mut prototypes = Vec::new();
-        for method in class.methods() {
-            let r = dex.method(method.method_idx)?;
-            ensure!(r.class == owner, "method declaration owner mismatch");
-            if r.name == name {
-                prototypes.push(r.descriptor);
-            }
-        }
-        choose_method(&owner, name, descriptor, prototypes)
+        let declarations = self.declarations(&owner)?;
+        choose_method(&owner, name, descriptor, declarations.prototypes(name))
     }
 
     #[cfg(target_os = "linux")]
@@ -536,6 +526,12 @@ impl Artifact {
         let bytes = self.bytes(index)?;
         let engine = Decompiler::parse(&bytes)?
             .with_nested_classes((mode == SourceMode::Nested).then_some(name));
+        let engine = if mode == SourceMode::Project {
+            let constructors = self.dex_symbols.constructors(index, engine.dex())?;
+            engine.with_project_constructors(constructors)
+        } else {
+            engine
+        };
         let engine = if page.is_some() && mode != SourceMode::Kotlin {
             let directory = self.directory()?.clone();
             let mut roots = vec![name];
@@ -574,6 +570,16 @@ impl Artifact {
                 }
                 out["method_descriptor"] = json!(selector);
                 engine.render_method(class, selected.context("method not found")?)?
+            } else if mode == SourceMode::Project {
+                let body = name.strip_prefix('L').and_then(|s| s.strip_suffix(';'))
+                    .context("invalid project descriptor")?;
+                out["project"] = json!({
+                    "descriptor":name,
+                    "java_name":radguard::types::project_class_name(body),
+                    "unnamed_package":radguard::types::PROJECT_PACKAGE,
+                });
+                radguard::types::with_project_names(|| engine.decompile_class(name))?
+                    .context("source unavailable")?
             } else if mode != SourceMode::Physical {
                 engine.render_unit_root(class)?
             } else {

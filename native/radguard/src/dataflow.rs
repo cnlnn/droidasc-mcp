@@ -486,6 +486,7 @@ pub(crate) fn optimize_for_decompilation(graph: &mut Graph) {
 }
 
 pub(crate) fn optimize_for_decompilation_enhanced(graph: &mut Graph, return_type: &str) {
+    allocations::recover(graph);
     drop(optimize_impl::<false, true>(graph, return_type));
     refresh_primitive_moves(graph);
     refresh_reference_copies(graph);
@@ -610,6 +611,7 @@ fn refresh_reference_copies(graph: &mut Graph) {
 }
 
 mod reference_join;
+mod type_flow;
 
 // A cache hit may yield Object (including a sentinel) and a miss a concrete
 // instance. The later check-cast must not narrow the pre-check local.
@@ -2220,6 +2222,8 @@ fn definition_sort_key(definition: &Definition) -> (u8, usize) {
     }
 }
 
+mod allocations;
+
 // A move-object can alias an uninitialized receiver. Move only local copies
 // past its constructor; arguments and side effects must stay in order.
 fn fold_constructor_aliases(
@@ -2568,194 +2572,10 @@ fn eliminate_identity_copies(graph: &mut Graph) {
 fn recover_types_and_constants(graph: &mut Graph, return_type: &str) {
     fold_new_instance_constructors(graph);
     fold_string_builders(graph);
-    for _ in 0..2 {
-        let mut changed = false;
-        for &node in &graph.rpo {
-            for index in 0..graph.nodes[node].statements.len() {
-                match &graph.nodes[node].statements[index] {
-                    Statement::Assign {
-                        lhs: Some(lhs),
-                        rhs,
-                        ..
-                    } => {
-                        let lhs = *lhs;
-                        let current_ty = graph
-                            .variables
-                            .get(lhs)
-                            .and_then(|info| info.ty.as_deref());
-                        let is_compare = matches!(
-                            rhs,
-                            Value::Binary(binary) if binary.op.is_compare()
-                        );
-                        if is_compare && !graph.variables.is_declared(lhs) {
-                            if current_ty != Some("I")
-                                && let Some(var) = graph.variables.get_mut(lhs)
-                            {
-                                var.ty = Some(Cow::Borrowed("I"));
-                                changed = true;
-                            }
-                        } else if !graph.variables.is_declared(lhs)
-                            && let Some(inferred) = (if let Value::Invoke(invoke) = rhs
-                                && invoke.method.name == "<init>"
-                                && invoke.method.return_type == "V"
-                            {
-                                value_type(&invoke.base, graph)
-                            } else {
-                                value_type(rhs, graph)
-                            })
-                            && !matches!(inferred.as_ref(), "V" | "U" | "W" | "O" | "unknownType")
-                            && (current_ty.is_none_or(|ty| {
-                                matches!(ty, "V" | "U" | "W" | "O" | "unknownType")
-                            }) || (current_ty == Some("I")
-                                && (inferred.starts_with('L')
-                                    || inferred.starts_with('[')
-                                    || inferred.as_ref() == "Z"))
-                                || (current_ty == Some("Ljava/lang/Object;")
-                                    && (inferred.starts_with('L') || inferred.starts_with('['))
-                                    && inferred.as_ref() != "Ljava/lang/Object;"))
-                        {
-                            let has_conflicting_non_zero_int = (inferred.starts_with('L')
-                                || inferred.starts_with('[')
-                                || inferred.as_ref() == "Z")
-                                && graph.rpo.iter().any(|&nid| {
-                                    graph.nodes[nid].statements.iter().any(|stmt| {
-                                        if let Statement::Assign {
-                                            lhs: Some(other_lhs),
-                                            rhs: other_rhs,
-                                            ..
-                                        } = stmt
-                                            && *other_lhs == lhs
-                                        {
-                                            if matches!(
-                                                other_rhs,
-                                                Value::Constant(Constant {
-                                                    value: ConstantValue::Integer { value: 0, ty: "I" },
-                                                })
-                                            ) {
-                                                return false;
-                                            }
-                                            if inferred.as_ref() == "Z"
-                                                && matches!(
-                                                    other_rhs,
-                                                    Value::Constant(Constant {
-                                                        value: ConstantValue::Integer { value: 1, ty: "I" },
-                                                    })
-                                                )
-                                            {
-                                                return false;
-                                            }
-                                            value_type(other_rhs, graph).as_deref() == Some("I")
-                                        } else {
-                                            false
-                                        }
-                                    })
-                                });
-                            if !has_conflicting_non_zero_int
-                                && let Some(var) = graph.variables.get_mut(lhs)
-                            {
-                                var.ty = Some(inferred);
-                                changed = true;
-                            }
-                        }
-                    }
-                    Statement::FillArray {
-                        array: Value::Variable(var),
-                        element_width,
-                        ..
-                    } => {
-                        let var = *var;
-                        let current_ty = graph
-                            .variables
-                            .get(var)
-                            .and_then(|info| info.ty.as_deref());
-                        if current_ty.is_none_or(|ty| matches!(ty, "U" | "W" | "O" | "unknownType")) {
-                            let inferred = match *element_width {
-                                1 => Some(Cow::Borrowed("[B")),
-                                2 => Some(Cow::Borrowed("[S")),
-                                4 => Some(Cow::Borrowed("[I")),
-                                8 => Some(Cow::Borrowed("[J")),
-                                _ => None,
-                            };
-                            if let Some(inferred) = inferred
-                                && let Some(info) = graph.variables.get_mut(var)
-                            {
-                                info.ty = Some(inferred);
-                                changed = true;
-                            }
-                        }
-                    }
-                    Statement::Return(Some(Value::Variable(var))) => {
-                        let var = *var;
-                        let current_ty = graph
-                            .variables
-                            .get(var)
-                            .and_then(|info| info.ty.as_deref());
-                        if current_ty.is_none_or(|ty| {
-                            matches!(ty, "U" | "W" | "O" | "unknownType")
-                                || (ty == "I" && matches!(return_type, "Z" | "F" | "B" | "S" | "C"))
-                                || (ty == "J" && return_type == "D")
-                        }) && !graph.variables.is_declared(var)
-                            && return_type != "V"
-                            && let Some(info) = graph.variables.get_mut(var)
-                        {
-                            info.ty = Some(Cow::Owned(return_type.to_owned()));
-                            changed = true;
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
+    type_flow::infer(graph, return_type);
     eliminate_identity_copies(graph);
     recover_integer_joins(graph);
-
-    for _ in 0..2 {
-        for rpo_index in 0..graph.rpo.len() {
-            let node = graph.rpo[rpo_index];
-            for index in 0..graph.nodes[node].statements.len() {
-                let mut statement = std::mem::replace(
-                    &mut graph.nodes[node].statements[index],
-                    Statement::Nop,
-                );
-                propagate_statement_expected_types(&mut statement, graph, return_type);
-                graph.nodes[node].statements[index] = statement;
-            }
-        }
-        let mut non_boolean_defs = None;
-        for &node in &graph.rpo {
-            for index in 0..graph.nodes[node].statements.len() {
-                if let Statement::Assign {
-                    lhs: Some(lhs),
-                    rhs,
-                    ..
-                } = &graph.nodes[node].statements[index]
-                {
-                    let lhs = *lhs;
-                    // A bitwise expression can acquire its boolean type only
-                    // during nested propagation above. Refresh its destination
-                    // too, but never reinterpret an integer on a mixed join.
-                    let current = graph.variables.get(lhs).and_then(|v| v.ty.as_deref());
-                    if !graph.variables.is_declared(lhs)
-                        && matches!(current, None | Some("I"))
-                        && let Some(inferred) = value_type(rhs, graph)
-                        && !matches!(inferred.as_ref(), "V" | "U" | "W" | "O" | "unknownType")
-                        && (current.is_none()
-                            || (inferred == "Z"
-                                && !non_boolean_defs
-                                    .get_or_insert_with(|| non_boolean_destinations(graph))
-                                    .contains(&lhs)))
-                        && let Some(var) = graph.variables.get_mut(lhs)
-                    {
-                        var.ty = Some(inferred);
-                    }
-                }
-            }
-        }
-    }
+    type_flow::propagate(graph, return_type);
 }
 
 // The register's pre-split reference type can turn a DEX zero into null.
@@ -2804,19 +2624,6 @@ fn recover_integer_joins(graph: &mut Graph) {
             var.ty = Some(Cow::Borrowed("I"));
         }
     }
-}
-
-fn non_boolean_destinations(graph: &Graph) -> HashSet<VariableId> {
-    graph.rpo.iter()
-        .flat_map(|&n| &graph.nodes[n].statements)
-        .filter_map(|stmt| {
-            let var = stmt.defined_variable()?;
-            match stmt {
-                Statement::Assign { rhs, .. } if value_type(rhs, graph).as_deref() == Some("Z") => None,
-                _ => Some(var),
-            }
-        })
-        .collect()
 }
 
 fn propagate_statement_expected_types(
@@ -3029,6 +2836,94 @@ mod tests {
                 exception: None,
             }],
         })
+    }
+
+    #[test]
+    fn producer_and_consumer_constraints_cross_long_copy_chains() {
+        use crate::ir::FieldReference;
+        for reverse in [true, false] {
+            let mut vars = VariableTable::default();
+            let ids = (0..12).map(|r| vars.register(r)).collect::<Vec<_>>();
+            for &id in &ids {
+                vars.get_mut(id).unwrap().ty = Some(Cow::Borrowed("I"));
+            }
+            let mut statements = ids.windows(2).map(|pair| Statement::Assign {
+                lhs: Some(pair[1]), rhs: Value::Variable(pair[0]), kind: AssignKind::Move,
+            }).collect::<Vec<_>>();
+            if reverse {
+                // A producer encountered late in RPO must refresh all its consumers.
+                vars.get_mut(ids[0]).unwrap().ty = Some(Cow::Borrowed("Z"));
+                vars.set_declared(ids[0], true);
+                statements.reverse();
+            } else {
+                statements.insert(0, Statement::Assign {
+                    lhs:Some(ids[0]),kind:AssignKind::Normal,
+                    rhs:Value::Constant(Constant {value:ConstantValue::Integer {value:1,ty:"I"}}),
+                });
+                statements.push(Statement::StaticPut {
+                    value:Value::Variable(ids[11]),
+                    field:FieldReference{class:"LUnit;".into(),name:"flag".into(),ty:"Z".into()},
+                });
+            }
+            let mut graph = test_graph(vars,statements);
+            graph.compute_rpo();
+            type_flow::infer(&mut graph,"V");
+            type_flow::propagate(&mut graph,"V");
+            for id in ids {
+                assert_eq!(graph.variables.get(id).unwrap().ty.as_deref(),Some("Z"));
+            }
+            if !reverse {
+                assert!(matches!(graph.nodes[0].statements[0].rhs(),Some(Value::Constant(
+                    Constant{value:ConstantValue::Integer{ty:"Z",value:1}}
+                ))));
+            }
+        }
+    }
+
+    #[test]
+    fn integer_producer_stays_integer_at_boolean_use() {
+        use crate::ir::FieldReference;
+        let mut vars = VariableTable::default();
+        let id = vars.register(0);
+        vars.get_mut(id).unwrap().ty = Some(Cow::Borrowed("I"));
+        let mut graph = test_graph(vars, vec![
+            Statement::Assign {
+                lhs: Some(id),
+                kind: AssignKind::Normal,
+                rhs: Value::StaticField(Box::new(FieldReference {
+                    class: "LUnit;".into(), name: "count".into(), ty: "I".into(),
+                })),
+            },
+            Statement::Return(Some(Value::Variable(id))),
+        ]);
+        graph.compute_rpo();
+        recover_types_and_constants(&mut graph, "Z");
+        assert_eq!(graph.variables.get(id).unwrap().ty.as_deref(), Some("I"));
+    }
+
+    #[test]
+    fn store_conversion_preserves_parameter_type_and_integer_destination() {
+        use crate::ir::FieldReference;
+        use crate::writer::MethodWriter;
+        let mut vars = VariableTable::default();
+        let id = vars.register(0);
+        let flag = vars.register(1);
+        for (v,t) in [(id,"I"),(flag,"Z")] {
+            vars.get_mut(v).unwrap().ty = Some(Cow::Borrowed(t));
+            vars.set_declared(v,true);
+        }
+        let mut graph = test_graph(vars,vec![
+            Statement::StaticPut {
+                value: Value::Variable(id),
+                field: FieldReference { class:"LUnit;".into(), name:"flag".into(),ty:"Z".into() },
+            },
+            Statement::Assign{lhs:Some(id),rhs:Value::Variable(flag),kind:AssignKind::Move},
+        ]);
+        let source = MethodWriter::new_moving_conditions(
+            &mut graph,"LHost;",false,Default::default(),false,true,
+        ).with_method_context(false,"V",None).write_body().source;
+        assert!(source.contains("flag = (p0 != 0);"),"{source}");
+        assert!(source.contains("p0 = (p1 ? 1 : 0);"),"{source}");
     }
 
     #[test]

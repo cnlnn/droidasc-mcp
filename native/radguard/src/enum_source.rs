@@ -11,10 +11,18 @@ use crate::writer::{
 use std::collections::{HashMap, HashSet};
 
 pub(super) struct Plan {
-    constants: Vec<(String, Vec<String>)>,
+    constants: Vec<EnumValue>,
+    copy_field: Option<String>,
     kotlin_entries: bool,
     pub hidden_fields: HashSet<u32>,
     pub hidden_methods: HashSet<u32>,
+}
+
+struct EnumValue {
+    name: String,
+    arguments: Vec<String>,
+    // R8 may remove the field entirely or rename it independently of name().
+    field: Option<String>,
 }
 
 fn indexed(i: &DecodedInstruction, op: u16) -> Option<(u16, u32)> {
@@ -43,7 +51,19 @@ fn body(dex: &DexFile<'_>, m: &EncodedMethod) -> Option<Vec<DecodedInstruction>>
 enum Literal<'a> {
     Int(i64),
     Text(&'a str),
-    Constant(u32),
+    Constant(usize),
+}
+
+fn load_literal<'a>(dex: &'a DexFile<'_>, op: &DecodedInstruction) -> Option<(u16, Literal<'a>)> {
+    match op.operands {
+        Operands::RegisterLiteral { a, value } if matches!(op.opcode, 0x12..=0x15) => {
+            Some((a, Literal::Int(value)))
+        }
+        Operands::RegisterIndex { a, index } if matches!(op.opcode, 0x1a | 0x1b) => {
+            Some((a, Literal::Text(dex.string(index).ok()?)))
+        }
+        _ => None,
+    }
 }
 impl Literal<'_> {
     fn render(self, ty: &str) -> Option<String> {
@@ -125,7 +145,7 @@ fn constructor(dex: &DexFile<'_>, m: &EncodedMethod, owner: &str) -> Option<Vec<
 fn indexed_values(
     dex: &DexFile<'_>,
     code: &[DecodedInstruction],
-    fields: &[u32],
+    fields: &[Option<u32>],
     array: &str,
     mut registers: HashMap<u16, Literal<'_>>,
 ) -> Option<u16> {
@@ -151,9 +171,11 @@ fn indexed_values(
                 dest = Some(a);
             }
             Operands::RegisterIndex { a, index }
-                if insn.opcode == 0x62 && Some(a) != dest && fields.get(next) == Some(&index) =>
+                if insn.opcode == 0x62
+                    && Some(a) != dest
+                    && fields.get(next) == Some(&Some(index)) =>
             {
-                registers.insert(a, Literal::Constant(index));
+                registers.insert(a, Literal::Constant(next));
             }
             Operands::Registers3 { a, b, c } if insn.opcode == 0x4d && Some(b) == dest => {
                 let Literal::Int(n) = *registers.get(&c)? else {
@@ -162,7 +184,7 @@ fn indexed_values(
                 let Literal::Constant(field) = *registers.get(&a)? else {
                     return None;
                 };
-                if usize::try_from(n).ok()? != next || fields.get(next) != Some(&field) {
+                if usize::try_from(n).ok()? != next || field != next || next >= fields.len() {
                     return None;
                 }
                 next += 1;
@@ -180,7 +202,7 @@ fn indexed_values(
 fn verify_values(
     dex: &DexFile<'_>,
     method: &EncodedMethod,
-    fields: &[u32],
+    fields: &[Option<u32>],
     array: &str,
 ) -> Option<()> {
     let code = body(dex, method)?;
@@ -202,7 +224,7 @@ fn verify_values(
     }
     let mut used = HashSet::new();
     for ((i, &id), r) in loads.iter().zip(fields).zip(regs) {
-        if indexed(i, 0x62)? != (r, id) || !used.insert(r) {
+        if indexed(i, 0x62)? != (r, id?) || !used.insert(r) {
             return None;
         }
     }
@@ -271,6 +293,7 @@ impl Plan {
         let array = format!("[{owner}");
         let mut fields = HashSet::new();
         let mut table = None;
+        let mut copy = None;
         let mut entries = None;
         for f in &class.static_fields {
             let field = dex.field(f.field_idx).ok()?;
@@ -281,8 +304,13 @@ impl Plan {
                 if !fields.insert(f.field_idx) {
                     return None;
                 }
-            } else if f.access_flags & 0x101a == 0x101a && field.ty == array && table.is_none() {
+            } else if matches!(f.access_flags, 0x101a | 0x1019 | 0x1018)
+                && field.ty == array
+                && table.is_none()
+            {
                 table = Some(f.field_idx);
+            } else if f.access_flags & !7 == 0x18 && field.ty == array && copy.is_none() {
+                copy = Some((f.field_idx, field.name));
             } else if f.access_flags == 0x101a
                 && field.name == "$ENTRIES"
                 && field.ty == ENTRIES_TYPE
@@ -353,16 +381,30 @@ impl Plan {
             }
             hidden_methods.insert(m.method_idx);
         }
-        if api != [true, true] || fields.is_empty() {
+        if api != [true, true] {
             return None;
         }
-        let (ctor, types) = ctor?;
+        let mut names = HashMap::new();
         let init = init?;
         let mut cursor = init.iter();
         let mut registers = HashMap::new();
         let mut constants = Vec::new();
         let mut ids = Vec::new();
-        while ids.len() < fields.len() {
+        loop {
+            let mut probe = cursor.clone();
+            while let Some(op) = probe.as_slice().first() {
+                if load_literal(dex, op).is_none() {
+                    break;
+                }
+                probe.next();
+            }
+            if !probe.as_slice().first().is_some_and(|op| op.opcode == 0x22) {
+                break;
+            }
+            while cursor.len() != probe.len() {
+                let (r, lit) = load_literal(dex, cursor.next()?)?;
+                registers.insert(r, lit);
+            }
             let (object, ty) = indexed(cursor.next()?, 0x22)?;
             if dex.type_descriptor(ty).ok()? != owner {
                 return None;
@@ -370,24 +412,33 @@ impl Plan {
             registers.remove(&object);
             let (args, method) = loop {
                 let i = cursor.next()?;
-                match i.operands {
-                    Operands::RegisterLiteral { a, value }
-                        if matches!(i.opcode, 0x12..=0x15) && a != object =>
-                    {
-                        registers.insert(a, Literal::Int(value));
-                    }
-                    Operands::RegisterIndex { a, index }
-                        if matches!(i.opcode, 0x1a | 0x1b) && a != object =>
-                    {
-                        registers.insert(a, Literal::Text(dex.string(index).ok()?));
-                    }
-                    _ => break i.invoke_as(0x70)?,
+                let Some((a, lit)) = load_literal(dex, i) else {
+                    break i.invoke_as(0x70)?;
+                };
+                if a == object {
+                    return None;
                 }
+                registers.insert(a, lit);
             };
             let [receiver, name, number, extra @ ..] = args.as_slice() else {
                 return None;
             };
-            if method != ctor || *receiver != object || extra.len() != types.len() {
+            let types: &[String] = if let Some((id, types)) = &ctor {
+                if *id != method {
+                    return None;
+                }
+                types
+            } else {
+                let target = dex.method(method).ok()?;
+                if target.class != "Ljava/lang/Enum;"
+                    || target.name != "<init>"
+                    || target.descriptor != "(Ljava/lang/String;I)V"
+                {
+                    return None;
+                }
+                &[]
+            };
+            if *receiver != object || extra.len() != types.len() {
                 return None;
             }
             let Literal::Text(name) = *registers.get(name)? else {
@@ -396,25 +447,69 @@ impl Plan {
             let Literal::Int(n) = *registers.get(number)? else {
                 return None;
             };
-            let (src, id) = indexed(cursor.next()?, 0x69)?;
+            let id = if let Some((src, id)) =
+                cursor.as_slice().first().and_then(|op| indexed(op, 0x69))
+            {
+                if src != object || !fields.contains(&id) {
+                    return None;
+                }
+                cursor.next();
+                Some(id)
+            } else {
+                None
+            };
             if n != ids.len() as i64
-                || src != object
-                || !fields.contains(&id)
-                || dex.field(id).ok()?.name != name
+                || names.insert(name, id).is_some()
                 || java_identifier(name) != name
             {
                 return None;
             }
             let params = extra
                 .iter()
-                .zip(&types)
+                .zip(types)
                 .map(|(r, ty)| registers.get(r)?.render(ty))
                 .collect::<Option<Vec<_>>>()?;
+            registers.insert(object, Literal::Constant(ids.len()));
             ids.push(id);
-            registers.insert(object, Literal::Constant(id));
-            constants.push((name.to_string(), params));
+            constants.push(EnumValue {
+                name: name.to_owned(),
+                arguments: params,
+                field: match id {
+                    Some(id) => Some(dex.field(id).ok()?.name.to_owned()),
+                    None => None,
+                },
+            });
+        }
+        if ids.is_empty() || ids.iter().flatten().count() != fields.len() {
+            return None;
+        }
+        for field in class.fields() {
+            let f = dex.field(field.field_idx).ok()?;
+            if let Some(id) = names.get(java_identifier(f.name).as_ref())
+                && *id != Some(field.field_idx)
+            {
+                return None;
+            }
         }
         let (end, tail) = cursor.as_slice().split_last()?;
+        let tail = if let Some((id, _)) = copy {
+            let [prefix @ .., call, moved, store] = tail else {
+                return None;
+            };
+            let (regs, target) = call.invoke_as(0x71)?;
+            let target = dex.method(target).ok()?;
+            if !regs.is_empty()
+                || target.name != "values"
+                || target.class != owner
+                || target.descriptor != format!("(){array}")
+                || indexed(store, 0x69)? != (reg(moved, 0x0c)?, id)
+            {
+                return None;
+            }
+            prefix
+        } else {
+            tail
+        };
         let (tail, factory_arg) = if let Some(field) = entries {
             let [prefix @ .., call, moved, store] = tail else {
                 return None;
@@ -458,19 +553,34 @@ impl Plan {
             }
             verify_values(dex, helper, &ids, &array)?;
             reg(moved, 0x0c)?
+        } else if let [fill, moved] = prefix
+            && matches!(fill.opcode, 0x24 | 0x25)
+        {
+            let (regs, ty) = fill.invoke_as(0x24)?;
+            if dex.type_descriptor(ty).ok()? != array
+                || regs.len() != ids.len()
+                || !regs
+                    .iter()
+                    .enumerate()
+                    .all(|(i, r)| matches!(registers.get(r),Some(Literal::Constant(n)) if i==*n))
+            {
+                return None;
+            }
+            reg(moved, 0x0c)?
         } else {
             indexed_values(dex, prefix, &ids, &array, registers)?
         };
         if indexed(store, 0x69)? != (values, table)
             || factory_arg.is_some_and(|arg| arg != values)
             || end.opcode != 0x0e
-            || ids.iter().copied().collect::<HashSet<_>>() != fields
+            || ids.iter().flatten().copied().collect::<HashSet<_>>() != fields
         {
             return None;
         }
         fields.insert(table);
         Some(Self {
             constants,
+            copy_field: copy.map(|(_, n)| n.to_owned()),
             kotlin_entries: entries.is_some(),
             hidden_fields: fields,
             hidden_methods,
@@ -478,20 +588,30 @@ impl Plan {
     }
 
     pub(super) fn emit(&self, owner: &str, out: &mut SourceOutput) {
-        for (i, (name, args)) in self.constants.iter().enumerate() {
+        for (
+            i,
+            EnumValue {
+                name,
+                arguments: args,
+                field,
+            },
+        ) in self.constants.iter().enumerate()
+        {
             out.source.push_str("    ");
             let start = out.source.len();
             out.source.push_str(name);
-            out.member_references.push(MemberReference {
-                start,
-                end: out.source.len(),
-                kind: MemberKind::Field,
-                class: owner.into(),
-                name: name.clone(),
-                descriptor: owner.into(),
-                declaration: true,
-                synthetic: false,
-            });
+            if field.as_ref() == Some(name) {
+                out.member_references.push(MemberReference {
+                    start,
+                    end: out.source.len(),
+                    kind: MemberKind::Field,
+                    class: owner.into(),
+                    name: name.clone(),
+                    descriptor: owner.into(),
+                    declaration: true,
+                    synthetic: false,
+                });
+            }
             if !args.is_empty() {
                 out.source.push_str(&format!("({})", args.join(", ")))
             }
@@ -500,6 +620,29 @@ impl Plan {
             } else {
                 ",\n"
             });
+        }
+        for c in &self.constants {
+            if let Some(field) = &c.field
+                && *field != c.name
+            {
+                out.source.push_str(&format!(
+                    "    public static final {} ",
+                    crate::types::descriptor_to_java(owner)
+                ));
+                let start = out.source.len();
+                out.source.push_str(&java_identifier(field));
+                out.member_references.push(MemberReference {
+                    start,
+                    end: out.source.len(),
+                    kind: MemberKind::Field,
+                    class: owner.into(),
+                    name: field.clone(),
+                    descriptor: owner.into(),
+                    declaration: true,
+                    synthetic: false,
+                });
+                out.source.push_str(&format!(" = {};\n", c.name));
+            }
         }
         if self.kotlin_entries {
             // javac owns the backing array; values() supplies the same verified
@@ -538,6 +681,35 @@ impl Plan {
                     _ => "()); }\n",
                 });
             }
+        }
+        if let Some(field) = &self.copy_field {
+            out.source.push_str("    static { ");
+            let start = out.source.len();
+            out.source.push_str(&java_identifier(field));
+            out.member_references.push(MemberReference {
+                start,
+                end: out.source.len(),
+                kind: MemberKind::Field,
+                class: owner.into(),
+                name: field.clone(),
+                descriptor: format!("[{owner}"),
+                declaration: false,
+                synthetic: false,
+            });
+            out.source.push_str(" = ");
+            let start = out.source.len();
+            out.source.push_str("values");
+            out.member_references.push(MemberReference {
+                start,
+                end: out.source.len(),
+                kind: MemberKind::Method,
+                class: owner.into(),
+                name: "values".into(),
+                descriptor: format!("()[{owner}"),
+                declaration: false,
+                synthetic: false,
+            });
+            out.source.push_str("(); }\n");
         }
     }
 }

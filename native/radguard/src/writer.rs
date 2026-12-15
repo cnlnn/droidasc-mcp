@@ -2234,7 +2234,7 @@ impl<'a> MethodWriter<'a> {
                     }
                     let ty = self.graph.variables.get(*lhs).and_then(|v| v.ty.as_deref());
                     if !ty.is_some_and(|ty| self.write_host_callback(rhs, ty).is_some()) {
-                        self.write_value(rhs);
+                        self.write_stored_value(rhs, ty);
                     }
                     self.write(";\n");
                 } else if !self.should_skip_constructor(rhs)
@@ -2257,7 +2257,10 @@ impl<'a> MethodWriter<'a> {
                 self.write("[");
                 self.write_typed_value(&store.index, "I");
                 self.write("] = ");
-                self.write_value(&store.value);
+                let item = value_type(&store.array, self.graph)
+                    .and_then(|ty| ty.strip_prefix('['))
+                    .or(store.ty);
+                self.write_stored_value(&store.value, item);
                 self.write(";\n");
             }
             Statement::StaticPut { value, field } => {
@@ -2276,7 +2279,7 @@ impl<'a> MethodWriter<'a> {
                     self.write_static_field(field, false);
                 }
                 self.write(" = ");
-                self.write_value(value);
+                self.write_stored_value(value, Some(&field.ty));
                 self.write(";\n");
             }
             Statement::InstancePut(store) => {
@@ -2286,7 +2289,7 @@ impl<'a> MethodWriter<'a> {
                 self.write_field_name(&store.field, false);
                 self.write(" = ");
                 if self.write_host_callback(&store.value, &store.field.ty).is_none() {
-                    self.write_value(&store.value);
+                    self.write_stored_value(&store.value, Some(&store.field.ty));
                 }
                 self.write(";\n");
             }
@@ -2538,6 +2541,15 @@ impl<'a> MethodWriter<'a> {
             }
         }
         self.write_typed_value(value, self.return_type);
+    }
+
+    fn write_stored_value(&mut self, value: &Value, ty: Option<&str>) {
+        // DEX shares the int register family with booleans. Convert at the
+        // storage boundary, not at a producer also consumed as an integer.
+        match ty {
+            Some(ty @ ("I" | "Z")) => self.write_typed_value(value, ty),
+            _ => self.write_value(value),
+        }
     }
 
     // Keep conversions at the declared DEX call/return boundary. Narrowing a

@@ -70,9 +70,18 @@ Use `search_source` with a literal `query` and a DEX `class_name` or JVM `path`.
 
 ```sh
 node native/export-sources.mjs sample.apk new-directory --package org.example
+node native/export-sources.mjs sample.apk project-directory --layout project
 ```
 
 The output directory must not exist. Inspect `manifest.json` for selectors, file hashes and any failures. JVM rendering needs the [optional backend](#optional-jvm-source).
+
+The default layout is `physical`. For DEX, `layout: "project"` moves unnamed classes and their type references into `$dex$unnamed` so named packages can refer to them. Original descriptors, string literals and selectors stay intact. Each file gets a separate directory and its Java basename; the manifest maps `project.descriptor` to `project.java_name`. A package filter does not pull in dependencies.
+
+Project layout also checks adjacent allocations and direct parent initializations in the same DEX. Where a child constructor was optimized away, a forwarding constructor can be projected from the observed signature. The `project_constructor` marker distinguishes this from an original DEX declaration. Compile the caller and child together.
+
+For DEX, `get_decompilation_diagnostics` also returns `declarations`: the superclass, interfaces, constructor counts, return-only overloads and references to unnamed types in declarations. It does not run a compiler. Project layout exports Java sources, not an Android build, and cannot guarantee compilable output for arbitrary optimized bytecode.
+
+For a subset of a project, convert the declaration JAR from `DexHeaders.java` using JDK 17 and ASM including asm-commons: `java -cp "$ASM_CP" native/Relink.java --project-headers headers.jar project-headers.jar`. This changes names and synthetic visibility in the compiler view. Keep these results separate from physical compilation.
 
 ## Selectors and paging
 

@@ -180,6 +180,14 @@ impl Query<Symbols> {
     }
 }
 
+#[derive(Clone, Copy, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum Layout {
+    #[default]
+    Physical,
+    Project,
+}
+
 #[derive(Deserialize, schemars::JsonSchema)]
 pub struct SourcePage {
     pub analysis_id: String,
@@ -187,6 +195,8 @@ pub struct SourcePage {
     class_name: Option<String>,
     path: Option<String>,
     class_offset: Option<usize>,
+    /// DEX project layout relocates unnamed-package classes for joint compilation.
+    layout: Option<Layout>,
     include_diagnostics: Option<bool>,
     offset: Option<usize>,
     limit: Option<usize>,
@@ -223,6 +233,11 @@ impl SourcePage {
     }
     fn read(&self, a: &mut Artifact, offset: usize, limit: usize) -> Result<Value> {
         let (jvm, name, next) = self.select(a)?;
+        let mode = match self.layout.unwrap_or_default() {
+            Layout::Physical => dex::SourceMode::Physical,
+            Layout::Project if jvm => bail!("project layout requires DEX"),
+            Layout::Project => dex::SourceMode::Project,
+        };
         let mut doc = if jvm {
             a.jvm_source(&name, offset, limit)?
         } else {
@@ -230,7 +245,7 @@ impl SourcePage {
                 &dex::class_descriptor(&name)?,
                 None,
                 Some((offset, limit)),
-                dex::SourceMode::Physical,
+                mode,
             )?
         };
         doc["selector"] = json!(name);
@@ -255,7 +270,13 @@ impl SourcePage {
             self.offset.is_none() && self.limit.is_none(),
             "diagnostics cover a complete class"
         );
-        Ok(diagnostics(&self.read(a, 0, 1)?))
+        let doc = self.read(a, 0, 1)?;
+        let mut result = diagnostics(&doc);
+        if doc["domain"] == "dex" {
+            let owner = doc["class_name"].as_str().context("missing DEX owner")?;
+            result["declarations"] = a.declaration_evidence(owner)?;
+        }
+        Ok(result)
     }
 }
 
@@ -271,9 +292,13 @@ fn diagnostics(doc: &Value) -> Value {
     if projections.iter().any(|p| p == "singleton") {
         markers.push("DEX singleton:");
     }
-    json!({"selector":doc["selector"],"domain":doc["domain"],"backend":doc["backend"].as_str().unwrap_or("radguard"),
+    let mut result = json!({"selector":doc["selector"],"domain":doc["domain"],"backend":doc["backend"].as_str().unwrap_or("radguard"),
         "source_sha256":doc["source_sha256"],"total":doc["total"],"fallback_markers":markers,"projections":projections,"compiled":null,
-        "next_class_offset":doc["next_class_offset"]})
+        "next_class_offset":doc["next_class_offset"]});
+    if let Some(project) = doc.get("project") {
+        result["project"] = project.clone();
+    }
+    result
 }
 
 // A one-character page selects the physical render and refreshes its metadata.

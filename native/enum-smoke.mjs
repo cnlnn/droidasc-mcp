@@ -77,6 +77,75 @@ try {
     assert.match(init.source,/println\("side effect"\)/);
     assert.equal(render("Annotated").origin.enum_form,"lowered_class");
     console.log("PASS enum range, boolean and char arguments, 14 JVM results, static side effect and annotated constant fallback");
+    if(env.DROIDASC_MCP_SMALI_HOME){
+        mkdirSync(join(root,"smali"));
+        for(const name of ["Optimized","WrongOrder","WrongOrdinal"]){
+            const type="Lsample/"+name+";";
+            writeFileSync(join(root,"smali",name+".smali"),`.class public final enum ${type}
+.super Ljava/lang/Enum;
+.field public static final enum a:${type}
+.field public static final synthetic b:[${type}
+.field public static final copy:[${type}
+.method static constructor <clinit>()V
+    .locals 4
+    const/4 v3, 0
+    new-instance v0, ${type}
+    const-string v2, "FIRST"
+    invoke-direct {v0,v2,v3}, Ljava/lang/Enum;-><init>(Ljava/lang/String;I)V
+    sput-object v0, ${type}->a:${type}
+    new-instance v1, ${type}
+    const-string v2, "SECOND"
+    const/4 v3, ${name==="WrongOrdinal"?0:1}
+    invoke-direct {v1,v2,v3}, Ljava/lang/Enum;-><init>(Ljava/lang/String;I)V
+    filled-new-array {${name==="WrongOrder"?"v1,v0":"v0,v1"}}, [${type}
+    move-result-object v0
+    sput-object v0, ${type}->b:[${type}
+    invoke-static {}, ${type}->values()[${type}
+    move-result-object v0
+    sput-object v0, ${type}->copy:[${type}
+    return-void
+.end method
+.method public static values()[${type}
+    .locals 1
+    sget-object v0, ${type}->b:[${type}
+    invoke-virtual {v0}, Ljava/lang/Object;->clone()Ljava/lang/Object;
+    move-result-object v0
+    check-cast v0, [${type}
+    return-object v0
+.end method
+.method public static valueOf(Ljava/lang/String;)${type}
+    .locals 1
+    const-class v0, ${type}
+    invoke-static {v0,p0}, Ljava/lang/Enum;->valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;
+    move-result-object v0
+    check-cast v0, ${type}
+    return-object v0
+.end method
+`);
+        }
+        run("java","-cp",resolve(env.DROIDASC_MCP_SMALI_HOME,"lib","*"),
+            "com.android.tools.smali.smali.Main","assemble","smali","-o","optimized.dex");
+        const optimized=name=>JSON.parse(run(bin,"optimized.dex","Lsample/"+name+";"));
+        const result=optimized("Optimized");
+        assert.equal(result.origin.enum_form,"declaration",result.source);
+        for(const name of ["WrongOrder","WrongOrdinal"])
+            assert.equal(optimized(name).origin.enum_form,"lowered_class");
+        writeFileSync(join(root,"Optimized.java"),result.source);
+        writeFileSync(join(root,"EnumCheck.java"),`package sample;
+class EnumCheck {
+    public static void main(String[] args) {
+        Optimized[] values=Optimized.values();
+        if(values.length!=2 || values[0]!=Optimized.a || values[1].ordinal()!=1
+            || !Optimized.a.name().equals("FIRST") || Optimized.valueOf("SECOND")!=values[1])
+            throw new AssertionError();
+        Optimized.copy[0]=null;
+        if(Optimized.values()[0]!=Optimized.a)throw new AssertionError();
+    }
+}`);
+        compile("after","Optimized.java","EnumCheck.java");
+        run("java","-cp","after","sample.EnumCheck");
+        console.log("PASS optimized enum allocation, aliases, omitted stores, cloned cache and invalid table guards");
+    }
     if(env.KOTLIN_HOME){
         const {source,origin,member_references:links}=render("Phase");
         assert.equal(origin.enum_form,"declaration",source);

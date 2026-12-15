@@ -38,7 +38,9 @@ class Relink {
     static class Names extends Remapper {
         final Map<String,String> classes=new HashMap<>(), members=new HashMap<>();
         final Names reverse;
-        Names(Names reverse){this.reverse=reverse;}
+        final boolean relocateUnnamed;
+        Names(Names reverse){this(reverse,false);}
+        Names(Names reverse,boolean relocateUnnamed){this.reverse=reverse;this.relocateUnnamed=relocateUnnamed;}
         static void register(Map<String,String> table,String alias,String original){
             String prior=table.putIfAbsent(alias,original);
             if(prior!=null && !prior.equals(original))throw new IllegalArgumentException("ambiguous alias: "+alias);
@@ -54,6 +56,7 @@ class Relink {
             if(reverse==null)return classes.getOrDefault(name,name);
             return classes.computeIfAbsent(name,k->{
                 StringJoiner path=new StringJoiner("/");
+                if(relocateUnnamed && !k.contains("/"))path.add("$dex$unnamed");
                 for(String part:k.split("/",-1))path.add(escape(part));
                 String alias=path.toString();
                 if(!alias.equals(k))register(reverse.classes,alias,k);
@@ -252,6 +255,14 @@ class Relink {
         }
     }
     public static void main(String[] args)throws Exception {
+        if(args.length==3 && args[0].equals("--project-headers")){
+            Path view=Files.createTempFile("droidasc-project-", ".jar");
+            try{
+                project(Path.of(args[1]),view,new Names(new Names(null),true));
+                Files.copy(view,Path.of(args[2]));
+            }finally{Files.deleteIfExists(view);}
+            return;
+        }
         if(args.length<3||args.length>5)throw new IllegalArgumentException("dependency.jar output.jar source.java [classpath [suspend-evidence]]");
         Path view=Files.createTempFile("droidasc-view-", ".jar");
         try{

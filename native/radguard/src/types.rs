@@ -34,9 +34,55 @@ pub fn java_path(path:&str)->String{
     path.split('/').map(java_identifier).collect::<Vec<_>>().join(".")
 }
 
+// Java cannot resolve unnamed-package types from a named package. The
+// reserved identifier prefix keeps this namespace disjoint from DEX names.
+pub const PROJECT_PACKAGE: &str = "$dex$unnamed";
+
+thread_local! {
+    static PROJECT_NAMES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+// Only the synchronous Java printer changes spelling. DEX lookup keys,
+// string literals and reference descriptors must keep the original bytes.
+pub fn with_project_names<T>(render: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            PROJECT_NAMES.set(self.0);
+        }
+    }
+    let _restore = Restore(PROJECT_NAMES.replace(true));
+    render()
+}
+
+pub(crate) fn unnamed_package() -> &'static str {
+    if PROJECT_NAMES.get() { PROJECT_PACKAGE } else { "" }
+}
+
+pub fn project_class_name(body: &str) -> String {
+    if body.contains('/') {
+        java_path(body)
+    } else {
+        format!("{PROJECT_PACKAGE}.{}", java_identifier(body))
+    }
+}
+
 #[cfg(test)]
 mod java_names {
     use super::*;
+
+    #[test]
+    fn project_names_are_scoped_and_disjoint() {
+        assert_eq!(descriptor_to_java("La;"), "a");
+        with_project_names(|| {
+            assert_eq!(descriptor_to_java("[La;"), "$dex$unnamed.a[]");
+            assert_eq!(descriptor_to_java("Lx/a;"), "x.a");
+            assert_ne!(descriptor_to_java("L$dex$unnamed/a;"), "$dex$unnamed.a");
+            assert_eq!(with_project_names(|| descriptor_to_java("La;")), "$dex$unnamed.a");
+            assert_eq!(unnamed_package(), PROJECT_PACKAGE);
+        });
+        assert_eq!(unnamed_package(), "");
+    }
 
     #[test]
     fn source_names_do_not_alias_valid_identifiers() {
@@ -78,6 +124,9 @@ fn descriptor_to_java_mode(descriptor: &str, enhanced: bool) -> String {
         "O" => "Object".to_owned(),
         _ if descriptor.starts_with('L') && descriptor.ends_with(';') => {
             let body = &descriptor[1..descriptor.len() - 1];
+            if !body.contains('/') && PROJECT_NAMES.get() {
+                return project_class_name(body);
+            }
             // Platform classes come from javac's class path; member types
             // require canonical names. Keep local DEX companion names binary.
             let class = if (body.starts_with("java/") || body.starts_with("javax/")

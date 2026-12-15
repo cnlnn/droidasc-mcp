@@ -158,8 +158,43 @@ try {
     return v0
 .end method
 `).join(""));
-    for(const [entry,files] of [["classes.dex",["Host.smali","Action.smali","Defaults.smali","Dynamic.smali","Read.smali"]],
-        ["classes2.dex",["Helper.smali","Observer.smali","Intrinsics.smali","Hidden.smali","Facade.smali","Reader.smali"]]]){
+    writeFileSync(join(dir,"Bare.smali"),`.class public LBare;
+.super Ljava/lang/Object;
+.method public static text()Ljava/lang/String;
+    .locals 1
+    const-string v0, "LBare;"
+    return-object v0
+.end method`);
+    writeFileSync(join(dir,"Uses.smali"),`.class public Lfixture/Uses;
+.super Ljava/lang/Object;
+.field public items:[LBare;
+.method public static text()Ljava/lang/String;
+    .locals 1
+    invoke-static {}, LBare;->text()Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+.end method`);
+    writeFileSync(join(dir,"Parent.smali"),`.class public Lfixture/Parent;
+.super Ljava/lang/Object;
+.field public final value:I
+.method public constructor <init>(I)V
+    .locals 0
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    iput p1, p0, Lfixture/Parent;->value:I
+    return-void
+.end method`);
+    writeFileSync(join(dir,"Child.smali"),`.class public Lfixture/Child;
+.super Lfixture/Parent;`);
+    writeFileSync(join(dir,"Maker.smali"),`.class public Lfixture/Maker;
+.super Ljava/lang/Object;
+.method public static make(I)Lfixture/Child;
+    .locals 1
+    new-instance v0, Lfixture/Child;
+    invoke-direct {v0,p0}, Lfixture/Parent;-><init>(I)V
+    return-object v0
+.end method`);
+    for(const [entry,files] of [["classes.dex",["Child.smali","Parent.smali","Maker.smali","Uses.smali","Host.smali","Action.smali","Defaults.smali","Dynamic.smali","Read.smali"]],
+        ["classes2.dex",["Bare.smali","Helper.smali","Observer.smali","Intrinsics.smali","Hidden.smali","Facade.smali","Reader.smali"]]]){
         run("java","-cp",resolve(process.env.DROIDASC_MCP_SMALI_HOME,"lib","*"),
             "com.android.tools.smali.smali.Main","assemble",...files,"-o",entry);
     }
@@ -180,6 +215,47 @@ try {
         await rpc("initialize",{protocolVersion:"2025-06-18",clientInfo:{name:"outline",version:"1"},capabilities:{}});
         child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
         const {analysis_id}=await call("load_artifact",{path:join(dir,"fixture.zip")});
+        const opts={analysis_id,class_name:"Lfixture/Uses;"};
+        const physical=await call("export_sources",opts);
+        const project=await call("export_sources",{...opts,layout:"project"});
+        const bare=await call("export_sources",{analysis_id,class_name:"LBare;",layout:"project"});
+        assert.equal(bare.project.java_name,"$dex$unnamed.Bare");
+        assert(bare.source.includes('"LBare;"'),bare.source);
+        assert(project.source.includes("$dex$unnamed.Bare[]"),project.source);
+        assert(project.source.includes("$dex$unnamed.Bare.text()"),project.source);
+        assert.notEqual(project.source_sha256,physical.source_sha256);
+        assert.deepEqual(await call("export_sources",opts),physical);
+        const facts=await call("get_decompilation_diagnostics",{...opts,layout:"project"});
+        assert.deepEqual(facts.declarations.unnamed_signature_types,["LBare;"]);
+        assert.equal(facts.declarations.fields,1);
+        assert.equal(facts.source_sha256,project.source_sha256);
+        writeFileSync(join(dir,"Bare.java"),bare.source);
+        writeFileSync(join(dir,"Uses.java"),project.source);
+        for (const name of ["Maker","Child","Parent"]) {
+            const query={analysis_id,class_name:"Lfixture/"+name+";"};
+            const unit=await call("export_sources",{...query,layout:"project"});
+            if(name!=="Parent"){
+                assert(unit.projections.includes("project_constructor"),unit.source);
+                const raw=await call("export_sources",query);
+                assert(!raw.projections.includes("project_constructor"));
+                if(name==="Child"){
+                    assert.notEqual(raw.source_sha256,unit.source_sha256);
+                    assert(unit.source.includes("super(p0);"),unit.source);
+                } else {
+                    assert(unit.source.includes("new fixture.Child("),unit.source);
+                }
+            }
+            writeFileSync(join(dir,name+".java"),unit.source);
+        }
+        writeFileSync(join(dir,"ProjectCheck.java"),`class ProjectCheck {
+    public static void main(String[] args) {
+        if (!"LBare;".equals(fixture.Uses.text())) throw new AssertionError();
+        if (fixture.Maker.make(37).value != 37) throw new AssertionError();
+    }
+}`);
+        run("javac","--release","17","-proc:none","-d",".","Bare.java","Uses.java","Maker.java","Child.java","Parent.java","ProjectCheck.java");
+        run("java","-cp",".","ProjectCheck");
+        console.log("PASS joint compilation, named and unnamed DEX types, raw strings and layout isolation");
         const get=class_name=>call("apk_get_class_source",{analysis_id,class_name});
         const defaults=(await get("Lfixture/Defaults;")).source;
         assert.match(defaults,/Facade\.combine\(\w+, "!"\)/,defaults);

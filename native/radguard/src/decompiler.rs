@@ -44,6 +44,7 @@ impl LocalAdapters {
 pub struct Decompiler<'a> {
     dex: DexFile<'a>,
     parents: crate::constructor::ParentIndex,
+    project: Option<Arc<crate::constructor::ProjectConstructors>>,
     contracts: InheritedContracts,
     bridges: crate::value_bridge::Bridges,
     pub(crate) nested_root: Option<String>,
@@ -56,6 +57,7 @@ impl<'a> Decompiler<'a> {
     pub fn parse(dex_bytes: &'a [u8]) -> Result<Self> {
         Ok(Self {
             dex: DexFile::parse(dex_bytes)?,
+            project: None,
             nested_root: None,
             closed_adapters: Default::default(),
             parents: Default::default(),
@@ -69,6 +71,7 @@ impl<'a> Decompiler<'a> {
     pub fn parse_owned(dex_bytes: std::sync::Arc<[u8]>) -> Result<Decompiler<'static>> {
         Ok(Decompiler {
             dex: DexFile::parse_owned(dex_bytes)?,
+            project: None,
             nested_root: None,
             closed_adapters: Default::default(),
             parents: Default::default(),
@@ -92,6 +95,11 @@ impl<'a> Decompiler<'a> {
 
     pub fn dex(&self) -> &DexFile<'a> {
         &self.dex
+    }
+
+    pub fn with_project_constructors(mut self, index: Arc<crate::constructor::ProjectConstructors>) -> Self {
+        self.project = Some(index);
+        self
     }
 
     pub fn with_nested_classes(mut self, root: Option<&str>) -> Self {
@@ -441,7 +449,9 @@ impl<'a> Decompiler<'a> {
                 else { blank_finals.contains(&field.field_idx) };
             self.write_field(&mut output, field, annotations, static_writes.contains(&field.field_idx), infer)?;
         }
-        if self.include_metadata && class_signature.is_none()
+        if self.project.as_ref().is_some_and(|p|p.emit(descriptor,&name,&mut output.source)) {
+            output.projections.insert("project_constructor");
+        } else if self.include_metadata && class_signature.is_none()
             && let Some(parameters) = self.static_holder_parameters(class)
         {
             // Don't add a DEX reference for a Java-only constructor.
@@ -979,6 +989,9 @@ impl<'a> Decompiler<'a> {
             graph.debug_dump("lowered");
         }
         if self.include_metadata {
+            if self.project.as_ref().is_some_and(|p|p.recover(graph)) {
+                output.projections.insert("project_constructor");
+            }
             dataflow::optimize_for_decompilation_enhanced(graph, return_type);
             crate::value_bridge::class_name::recover(&self.dex, class_descriptor, graph);
             crate::lambda_body::recover_local_callbacks(&self.dex,class_descriptor,method.method_idx,graph);
@@ -1182,7 +1195,7 @@ impl<'a> Decompiler<'a> {
         Self::signature_string(&self.dex, annotations)
     }
 
-    fn signature_string(dex: &DexFile<'_>, annotations: &[EncodedAnnotation]) -> Option<String> {
+    pub fn signature_string(dex: &DexFile<'_>, annotations: &[EncodedAnnotation]) -> Option<String> {
         for annotation in annotations {
             let ty = dex.type_descriptor(annotation.type_idx).ok()?;
             if ty != "Ldalvik/annotation/Signature;" {
@@ -1525,7 +1538,7 @@ fn class_parts(descriptor: &str) -> (String, String) {
     if let Some((package, name)) = body.rsplit_once('/') {
         (java_path(package), java_identifier(name).into_owned())
     } else {
-        (String::new(), java_identifier(body).into_owned())
+        (crate::types::unnamed_package().to_owned(), java_identifier(body).into_owned())
     }
 }
 

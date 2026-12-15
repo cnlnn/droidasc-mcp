@@ -2,7 +2,13 @@
 
 [简体中文](quality.zh-CN.md) · [Download the test results](https://github.com/cnlnn/droidasc-mcp/releases/download/v1.0.0-rc.1/acceptance.json)
 
-## Source build after RC1
+## Multi-application comparison
+
+We selected 500 DEX classes from each of ten APKs, excluding descriptors already chosen or in the original 236-class set. Names under the application package came first, followed by other bundled classes. This includes libraries, not just application code.
+
+We compiled default output one class at a time with Java 17, Android SDK 35 and unmodified DEX declarations. Relative to `51a1c7c`, passes rose from 2,664 to 2,722 of 5,000 (54.44%). Excluding method handles, passes rose from 2,038 to 2,094 (41.88%). Of the 58 gains, 53 previously failed with a diagnostic about extending Enum directly. No previously passing class failed. These numbers exclude project name mappings and declaration changes and do not measure whole-application builds.
+
+## First comparison after RC1
 
 Using the same inputs and compiler settings below, 224/236 classes compiled individually, including 33/37 difficult cases. The two additional passes both use method handles. The count without handles stayed at 192/236 and the nested result at 137/164 unique roots. Five source files changed; no previously passing class failed. The 12 remaining failures produced 34 compiler diagnostics. These measurements do not establish runtime equivalence.
 
