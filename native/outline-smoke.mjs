@@ -32,6 +32,12 @@ try {
     sget-object v0, Ljava/util/Locale$Category;->DISPLAY:Ljava/util/Locale$Category;
     return-object v0
 .end method
+.method public static synthetic reject(Ljava/lang/String;Ljava/lang/Throwable;)V
+    .locals 1
+    new-instance v0, Ljava/lang/IllegalArgumentException;
+    invoke-direct/range {v0 .. p1}, Ljava/lang/IllegalArgumentException;-><init>(Ljava/lang/String;Ljava/lang/Throwable;)V
+    throw v0
+.end method
 `);
     const uses=[
         ["size","Ljava/lang/String;","I","p0",""],
@@ -45,11 +51,17 @@ try {
     move-result${op} v0
     return${op} v0
 .end method
-`).join(""));
+`).join("")+`.method public static reject(Ljava/lang/String;Ljava/lang/Throwable;)V
+    .locals 0
+    invoke-static {p0,p1}, ${api}->reject(Ljava/lang/String;Ljava/lang/Throwable;)V
+    return-void
+.end method
+`);
     run("java","-cp",resolve(process.env.DROIDASC_MCP_SMALI_HOME,"lib","*"),
         "com.android.tools.smali.smali.Main","assemble",dir,"-o",dex);
     const {source}=JSON.parse(execFileSync(resolve(process.argv[2]),[dex,"Lfixture/Host;"],{env:fixtureEnv(dir)}));
     assert.match(source,/return p\d+\.length\(\);/);
+    assert.match(source,/throw new (?:java\.lang\.)?IllegalArgumentException\(p0, p1\);/);
     assert.match(source,/return java\.util\.Locale\.Category\.DISPLAY;/);
     assert.match(source,/\.findStatic\(fixture\.Helper\$\$ExternalSyntheticApiModelOutline0\.class, "reverse",/);
     assert.match(source,/return \$dex\$invoke\d+\$reverse\(p1, p2\);/);

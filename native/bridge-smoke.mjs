@@ -443,6 +443,41 @@ class BadCall {
     return-wide v0
 .end method`);
     }
+    for(const [owner,extra] of [["Fails",""],["Stateful",`
+.method static constructor <clinit>()V
+    .locals 0
+    invoke-static {}, Ljava/lang/System;->gc()V
+    return-void
+.end method`]]) {
+        put(owner+".smali",`.class public final synthetic Lsample/${owner};
+.super Ljava/lang/Object;
+${extra}
+.method public static synthetic m(Ljava/lang/String;)V
+    .locals 1
+    new-instance v0, Ljava/lang/IllegalStateException;
+    invoke-direct {v0,p0}, Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V
+    throw v0
+.end method
+.method public static synthetic n(Ljava/lang/String;)V
+    .locals 1
+    new-instance v0, Ljava/lang/IllegalStateException;
+    invoke-direct {v0,p0}, Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V
+    return-void
+.end method`);
+        put(owner+"User.smali",`.class public Lsample/${owner}User;
+.super Ljava/lang/Object;
+.method public static fail(Ljava/lang/String;)I
+    .locals 1
+    invoke-static {p0}, Lsample/${owner};->m(Ljava/lang/String;)V
+    const/4 v0, 0
+    return v0
+.end method
+.method public static normal(Ljava/lang/String;)V
+    .locals 0
+    invoke-static {p0}, Lsample/${owner};->n(Ljava/lang/String;)V
+    return-void
+.end method`);
+    }
     put("Checked.smali",`.class public Lsample/Checked;
 .super Lsample/Parent;
 .method public constructor <init>(Ljava/lang/Object;Ljava/lang/Object;)V
@@ -528,6 +563,11 @@ class BadCall {
     assert(virtual.includes('.findVirtual(sample.VirtualOwner.class, "lambda$send",'),virtual);
     assert(virtual.includes("target.invokeExact(receiver, a0, a1);"),virtual);
     const factory=render("Factory");
+    const fails=render("FailsUser");
+    assert.match(fails,/throw new (?:java\.lang\.)?IllegalStateException\(p\d+\);/,fails);
+    assert(!fails.includes('"m",'),fails);
+    assert(fails.includes('.findStatic(sample.Fails.class, "n",'),fails);
+    assert(render("StatefulUser").includes('.findStatic(sample.Stateful.class, "m",'));
     const checked=render("Checked");
     assert.match(checked,/super\(switch [^]*p3\.getClass\(\);\s+p2\.getClass\(\);[^]*\(byte\) 3/,checked);
     const collision=render("Collision");
@@ -538,6 +578,9 @@ class BadCall {
     assert(factory.includes("methodType(void.class, long.class)"),factory);
     assert(factory.includes('.findStatic(sample.Box.class, "m",'),factory);
     put("LinkCheck.java",`package sample;
+class Fails {
+    public static void n(String ignored) {}
+}
 class Parent {
     static int calls;
     Parent(Object x, int v){throw new AssertionError();}
@@ -556,6 +599,9 @@ class VirtualOwner {
 class LinkCheck {
     public static void main(String[] args) throws Exception {
         long n = (1L << 47) + 5;
+        try {FailsUser.fail("bad state");throw new AssertionError();}
+        catch(IllegalStateException e){if(!"bad state".equals(e.getMessage()))throw new AssertionError();}
+        FailsUser.normal("ok");
         try {new Checked(new Object(),null);throw new AssertionError();}
         catch(NullPointerException expected){}
         new Checked(new Object(),new Object());
@@ -576,7 +622,7 @@ class LinkCheck {
         catch(NullPointerException expected){}
     }
 }`);
-    tool("javac","--release","17","-proc:none","-sourcepath","","-cp",".","-d",".","Linked.java","VirtualLink.java","Factory.java","Collision.java","Checked.java","LinkCheck.java");
+    tool("javac","--release","17","-proc:none","-sourcepath","","-cp",".","-d",".","Linked.java","VirtualLink.java","Factory.java","Collision.java","Checked.java","FailsUser.java","LinkCheck.java");
     tool("java","-cp",".","sample.LinkCheck");
     console.log("PASS javac-hidden synthetic target, wide argument, virtual dispatch, null, exception identity and access refusal");
     const dispatch=render("Dispatch");

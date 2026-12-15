@@ -11,6 +11,61 @@ pub(super) enum Position {
 }
 
 impl MethodWriter<'_> {
+    pub(super) fn write_terminal_throw(&mut self, tail: &[Statement]) -> Option<()> {
+        let [
+            Statement::Assign {
+                lhs: None,
+                rhs: Value::Invoke(call),
+                ..
+            },
+            Statement::Return(_) | Statement::Throw(_),
+        ] = tail
+        else {
+            return None;
+        };
+        // Inlining must not move side effects past exception allocation.
+        if call.kind != InvokeKind::Static
+            || call.method.return_type != "V"
+            || !matches!(call.base, Value::BaseClass { .. })
+            || call.arguments.len() != call.method.parameters.len()
+            || !call
+                .arguments
+                .iter()
+                .all(|v| matches!(v, Value::Variable(_) | Value::Constant(_)))
+        {
+            return None;
+        }
+        let class = self
+            .exact_calls
+            .as_deref_mut()?
+            .thrown(self.dex?, self.current_class, &call.method, self.bridges)?
+            .to_owned();
+        self.write_indent();
+        self.write("throw new ");
+        self.write(&self.format_descriptor(&class));
+        self.write("(");
+        for (index, arg) in call.arguments.iter().enumerate() {
+            if index > 0 {
+                self.write(", ");
+            }
+            if matches!(
+                arg,
+                Value::Constant(Constant {
+                    value: ConstantValue::Integer { value: 0, .. }
+                })
+            ) {
+                self.write(&format!(
+                    "({}) null",
+                    self.format_descriptor(&call.method.parameters[index])
+                ));
+            } else {
+                self.write_call_argument(&call.method, index, arg);
+            }
+        }
+        self.write(");\n");
+        Some(())
+    }
+
     fn resolve_call(&self, call: &InvokeExpression) -> Option<Value> {
         let InvokeExpression {
             kind,

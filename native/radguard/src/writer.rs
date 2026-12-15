@@ -1823,6 +1823,12 @@ impl<'a> MethodWriter<'a> {
         let mut idx = 0;
         while idx < slice.len() {
             let orig_idx = first + idx;
+            if self.enhanced
+                && matches!(self.graph.nodes[node].kind, BlockKind::Return | BlockKind::Throw)
+                && self.write_terminal_throw(&slice[idx..]).is_some()
+            {
+                return;
+            }
             if self.skipped_for_step == Some((node, orig_idx))
                 || (node == self.graph.entry && self.first_delegation == Some(orig_idx))
             {

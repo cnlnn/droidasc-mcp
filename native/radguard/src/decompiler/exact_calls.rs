@@ -9,6 +9,7 @@ use crate::types::{descriptor_to_java, java_identifier};
 use crate::writer::escape_java_string;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
+mod throwing;
 
 #[derive(Default)]
 pub(crate) struct ExactCalls {
@@ -32,6 +33,7 @@ pub(crate) fn candidate(name: &str) -> bool {
 }
 
 struct Declaration {
+    thrown: Option<String>,
     slot: Slot,
     owner_flags: u32,
     flags: u32,
@@ -55,6 +57,7 @@ impl Declaration {
             .map(Vec::as_slice)
             .unwrap_or_default();
         Some(Self {
+            thrown: throwing::exception(dex, member, m).map(str::to_owned),
             slot,
             owner_flags: class.access_flags,
             flags: member.access_flags,
@@ -154,6 +157,39 @@ fn prefix(index: Slot) -> String {
 }
 
 impl ExactCalls {
+    fn lookup<'a>(
+        &'a mut self,
+        dex: &DexFile<'_>,
+        m: &MethodReference,
+        bridges: Option<&'a crate::value_bridge::Bridges>,
+    ) -> Option<&'a Declaration> {
+        let Some(class) = dex.class(&m.class) else {
+            return bridges?.external.lookup(m);
+        };
+        if self.scanned.insert(m.class.clone()) {
+            self.local.index(dex, class, &m.class, true);
+        }
+        self.local.lookup(m)
+    }
+
+    pub(crate) fn thrown<'a>(
+        &'a mut self,
+        dex: &DexFile<'_>,
+        host: &str,
+        m: &MethodReference,
+        bridges: Option<&'a crate::value_bridge::Bridges>,
+    ) -> Option<&'a str> {
+        let decl = self.lookup(dex, m, bridges)?;
+        let access = Access::between(dex, host, &m.class, None);
+        if !access.visible(decl.owner_flags)
+            || !access.visible(decl.flags)
+            || !decl.exceptions.is_empty()
+        {
+            return None;
+        }
+        decl.thrown.as_deref()
+    }
+
     pub(crate) fn record(
         &mut self,
         dex: &DexFile<'_>,
@@ -184,15 +220,7 @@ impl ExactCalls {
             (InvokeKind::Virtual, _) if candidate(&m.name) => true,
             _ => return None,
         };
-        let declaration = if let Some(class) = dex.class(&m.class) {
-            if !self.scanned.contains(&m.class) {
-                self.local.index(dex, class, &m.class, true);
-                self.scanned.insert(m.class.clone());
-            }
-            self.local.lookup(m)?
-        } else {
-            bridges?.external.lookup(m)?
-        };
+        let declaration = self.lookup(dex, m, bridges)?;
         let access = Access::between(dex, host, &m.class, None);
         if !access.visible(declaration.owner_flags)
             || !access.visible(declaration.flags)
@@ -201,14 +229,14 @@ impl ExactCalls {
         {
             return None;
         }
-        self.targets
-            .entry(declaration.slot)
-            .or_insert_with(|| Target {
-                method: m.clone(),
-                receiver,
-                exceptions: declaration.exceptions.clone(),
-            });
-        Some(prefix(declaration.slot))
+        let slot = declaration.slot;
+        let exceptions = declaration.exceptions.clone();
+        self.targets.entry(slot).or_insert_with(|| Target {
+            method: m.clone(),
+            receiver,
+            exceptions,
+        });
+        Some(prefix(slot))
     }
 
     pub(crate) fn emit(self, out: &mut String) {
@@ -314,6 +342,7 @@ mod tests {
         external.0.insert(
             "Lpkg/Width;->draw-a1B(F)I".into(),
             Some(Declaration {
+                thrown: None,
                 slot,
                 owner_flags: 1,
                 flags: 9,
