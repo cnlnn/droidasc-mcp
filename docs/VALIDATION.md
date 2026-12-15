@@ -1,0 +1,170 @@
+# Local acceptance checks
+
+## Reproduce
+
+```bash
+uv sync --locked --extra dev
+uv run pytest -q -s --junitxml=artifacts/validation/tests.xml -o junit_logging=all
+ASC_TEST_APK=/absolute/path/to/a/local.apk uv run pytest -q -s \
+  --junitxml=artifacts/validation/with-apk.xml -o junit_logging=all
+uv run ruff check .
+uv build
+uv run python scripts/verify_dist.py dist/droidasc_mcp-0.2.2.tar.gz dist/droidasc_mcp-0.2.2-py3-none-any.whl
+```
+
+User-supplied APKs are read locally, never uploaded or included in test artifacts. Tests print
+counts rather than APK contents; failure logs can contain assertion details and local paths.
+Artifacts are gitignored. Local real-APK checks are skipped unless `ASC_TEST_APK` is supplied.
+CI instead builds the repository's public-source [acceptance APK](../tests/fixtures/android/README.md)
+and uploads only that generated APK for the other jobs to analyze.
+
+## 0.1.1 release acceptance (Linux, Python 3.13)
+
+- 41 tests passed with a local APK supplied, including all six tools over stdio and loopback HTTP.
+- A clean sdist extraction passed 39 tests; installing the wheel into that isolated environment
+  passed the same 39 tests. The two real-APK tests were explicitly skipped in both package checks.
+  Wheel imports were verified to come from `site-packages`, not the development checkout.
+- Four new regression gates were run before the fix and failed: late overflow accepted as success,
+  reader failure swallowed, unrelated queries serialized, and missing `next_offset`. All now pass.
+- Further gates cover same-query request coalescing, cache hits during an unrelated fill, decoding
+  and sorting only once, decoded-memory budget rejection, and cache eviction based on object size.
+- CI now uses `uv sync --locked` and validates source and wheel distributions, in addition to the
+  existing Python 3.10-3.13 Linux matrix. Its remote result is separate from these local results.
+
+The local JUnit output is `artifacts/validation/0.1.1.xml` (gitignored). Initial hardening results
+below are retained as historical observations; timings and RSS deltas are workload-specific.
+
+## Cross-platform CI
+
+- GitHub Actions runs the test suite on `ubuntu-latest` and `windows-latest`, each with
+  Python 3.10, 3.11, 3.12, and 3.13. Every test job uploads its JUnit results, including skips.
+- A single Ubuntu job builds the sdist and wheel and uploads `python-distributions`.
+  Both operating systems install these same artifacts on Python 3.13, then rerun the tests
+  outside the original checkout. The distribution command uses Bash for glob expansion.
+  GitHub Releases publish those artifacts from the successful tag run, without rebuilding them.
+- An Ubuntu job builds the original test app with JDK 17, Gradle 8.13, AGP 8.9.2, Android SDK 35,
+  and Build Tools 35.0.0. The same `acceptance-apk` artifact goes to every test/distribution job.
+  No third-party APK download or private sample is involved.
+- Always-on checks include stdio and loopback HTTP discovery, ping, synthetic ZIP metadata,
+  rejected input, finite stdout/stderr limits, and timeout cleanup of a live parent and child.
+- The two real-APK transport checks run in strict fixture mode in CI. Assertions cover the
+  artifact's SHA-256, parsed manifest/package, known DEX classes, pagination, decompiled marker,
+  and string/type/method/field reference callers. Missing fixture input is a test-session error.
+  The same checks run after both source and wheel installation via `verify_dist.py --fixture-apk`.
+- Process-state checks use psutil on both platforms. The cleanup-after-leader-exit unit test
+  checks the platform's lifetime primitive; real orphan tests execute on both platforms.
+  Strict fixture-mode CI fails if any test is skipped, including distribution acceptance.
+- Dedicated stability jobs run concurrent uncached worker operations for 20 seconds on each OS,
+  then require bounded host RSS/handle growth and no remaining child process.
+- Cancellation acceptance abandons an in-flight MCP call, observes its real worker stop, and then
+  successfully calls `asc_ping` on the same session. A separate real-process test covers the tree.
+- Query-boundary acceptance sends option-shaped reference values over both transports and checks
+  that an outside-root sentinel is unchanged. The upstream-reserved `--gui` query fails explicitly.
+  Output-path probes use forward slashes, valid on both OSes; separate malformed string/type
+  regex probes require explicit errors and a usable session, without changing engine semantics.
+  Exact method/field lookups compare the default-package `Login` name with `LLogin;`, while fuzzy
+  class queries retain their substring semantics. These checks also run after sdist/wheel install.
+- Memory-limit acceptance deliberately exceeds a 96 MiB worker cap, checks the explicit failure,
+  then runs a fresh operation to prove supervisor recovery.
+- The matrix defines coverage, not a success claim. Inspect the commit's Actions run for results.
+- This fixture is a small two-DEX Java app, not an obfuscated/large-multidex/Kotlin/native-code corpus
+  or an Android runtime/UI test.
+
+## Windows orphan regression
+
+The pre-fix [native Actions run](https://github.com/cnlnn/droidasc-mcp/actions/runs/35515384740)
+at `434925e` executed the previously skipped tests: every Windows Python job reported
+42 passed, 1 failed, 0 skipped. The actual failure was a child still running after the
+supervisor timed out; Linux passed. This is distinct from a platform-incompatible test.
+
+Windows now uses `pywin32` Job Objects with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. A trusted
+bootstrap waits for a one-byte startup handshake before importing the target CLI module.
+The supervisor assigns the process to its Job before sending that byte. The Job handle is
+unnamed and non-inheritable; closing it cleans up associated descendants after their parent exits.
+Failed assignment closes the Job and kills the waiting bootstrap; it does not fall back to an
+unsupervised operation. The bootstrap restores the CLI's argv and stdin-at-EOF behavior.
+
+Regression coverage includes a live parent, an exited parent, a grandchild holding inherited
+pipes, successful completion with a detached-output child, output overflow, joined reader
+threads, and repeated-operation handle/descriptor counts. Portable fault-injection tests check
+Job configuration/assignment failures and startup gating; those mocks are not the native-kernel
+acceptance evidence. A separate regression checks cleanup if reader construction fails.
+
+## Android 16 device corpus (2026-09-21)
+
+An ARM64 Android 16 device was accessed over ADB in read-only fashion. Only the installed base APKs
+of four open-source applications were pulled into gitignored `artifacts/`; no application data,
+accounts, configuration splits, or private APK was read. `scripts/validate_corpus.py` ran ping,
+metadata, manifest, class listing, source, and string-reference operations successfully for each:
+
+| Package/version | APK characteristics | Observed result | SHA-256 |
+| --- | --- | --- | --- |
+| Syncthing-Fork 2.1.3.0 | 59,098,704 bytes; Kotlin; 5 DEX | 35,591 classes; 3,415 `android` reference lines | `d3ae43e6d010d56c8e113aa609d194ccbf32699e63993cf6e05070549ae3bbb4` |
+| Termux 0.118.3 | 113,880,067 bytes; Kotlin; 1 DEX; 8 native libraries | 2,696 classes; 155 reference lines | `e6265a57eb5ca363808488e3b01955958bed93bc0c8a0d281849b363b11027ec` |
+| F-Droid 1.23.2 | 12,426,276 bytes; Kotlin; 2 DEX; 4 native libraries | 19,701 classes; 996 reference lines | `985f5181d48bb6bafd54083a048b391271e0ab28385881cc41294fb01a222762` |
+| LocalSend 1.18.2 | 5,479,806 bytes; Flutter assets; obfuscated names; 1 DEX | 3,494 classes; 367 reference lines | `a34c6cc65f0da4668f7c84e1c50261a4294a2e1842475ed6aba8237aead95905` |
+
+Split-delivered applications were assessed using `base.apk`; this does not claim analysis of their
+ABI/resource split APKs. The corpus shows compatibility with these current files, not every APK
+produced by the same frameworks or build systems. The generated JSON record remains local at
+`artifacts/device-corpus-20260921/validation.json`.
+
+The same four-APK corpus then completed a 300-second, two-worker stability run with 9,204 uncached
+metadata/class-list operations. The MCP host grew by 1,208,320 RSS bytes, file descriptors remained
+at 5, and no errors or live child processes remained. This is a bounded run on one Linux host, not
+evidence of leak-free operation for arbitrary durations or samples.
+
+## Large Android 16 device corpus (2026-09-21)
+
+At the device owner's request, three current commercial base APKs were pulled read-only over ADB.
+No application data, account data, or split APK was accessed, and the APKs remain gitignored and
+are not redistributed. Under the 2 GiB worker-tree budget, all six operations completed:
+
+| Package/version | APK characteristics | Observed result | SHA-256 |
+| --- | --- | --- | --- |
+| Douyin 39.1.0 | 364,994,058 bytes; 53 DEX; 276 native libraries | 551,538 classes; 4,047 manifest lines; 22,893 `android` reference lines; 3.545 s | `c2b49cb5f85b8432e9c73a259c9eb9b8dd8d891e853177df2ce5a14ee4f3f5b9` |
+| WeChat 8.0.74 | 261,152,116 bytes; 16 DEX; 204 native libraries | 233,555 classes; 2,916 manifest lines; 24,006 reference lines; 1.853 s | `e69e7fef8de8211695f08fc22e8f374333246c2483e637ae317f7a0f15d564cf` |
+| Taobao 10.62.0 | 91,402,818 bytes; 12 DEX; 138 native libraries | 99,712 classes; 6,263 manifest lines; 12,144 reference lines; 1.490 s | `2d8844a2cefecb8b99f5e8dc83e3eabba39391b02e2dc27c562d8ba3d0755348` |
+
+The measured peak across the sequential corpus run was 1,257,508,864 worker-tree RSS bytes;
+the largest individual worker used 367,116,288 bytes and the MCP host peaked at 128,929,792 bytes.
+Repeating Douyin with a 1 GiB tree budget produced the expected explicit aggregate-memory error;
+the 2 GiB default completed. Durations are warm local observations, not performance guarantees.
+
+The three large APKs then completed a 300-second, two-worker stability run with 1,400 uncached
+metadata/class-list operations. The host ended 1,019,904 RSS bytes above its warmed baseline,
+file descriptors stayed at 5, and no operation failed or child process remained.
+
+## Initial hardening observations (Linux, Python 3.13)
+
+The local full suite passed 32 tests with an APK supplied. Both stdio and Streamable HTTP exercised
+all six tools against that APK (165 classes). HTTP also checked a rejected input.
+
+| Check | Observation | Scope |
+| --- | --- | --- |
+| Parent exits while child retains pipes | Timeout returned in 2.010 s; child no longer executing | Real POSIX child, not mocked killpg |
+| stdout budget | Rejected in 0.032 s; no result files; sampled host RSS delta 86,016 bytes | Finite 2 MiB producer, 32 KiB capture cap |
+| stderr budget | Rejected in 0.032 s; no result files; sampled host RSS delta 45,056 bytes | Finite 2 MiB producer, 64 KiB capture cap |
+| Unstable reference ordering | Six rows; paged concatenation identical; no duplicate/missing rows | Controlled subprocess reverses DEX-like lines between executions |
+| Snapshot reuse/expiry | One process for initial pages; second process after forced expiry | Expiry timestamp advanced in the test, not a real 60-second wait |
+| Metadata worker/queue | Separate PID observed; exhausted slots return queue timeout | Controlled worker plus real APK metadata transport checks |
+| Class descriptor | `Login` becomes `LLogin;` | Direct regression assertion |
+
+The first commit (`4a78bb7`) was also executed with the same finite stdout/stderr producer. It
+accepted both 2 MiB streams despite the 32 KiB configured output limit; the new runner rejected
+them. Its class conversion produced `Login;`, while the new service produced `LLogin;`.
+The original orphan-cleanup implementation was not run because its unbounded pipe wait could hang.
+
+## What this does not prove
+
+- Host RSS sampling is separate from the worker ceiling. Windows limits aggregate Job memory;
+  POSIX `RLIMIT_AS` is inherited and applies per process, with a separate 50 ms aggregate tree-RSS
+  watchdog. The watchdog can overshoot briefly between samples.
+  Synthetic workloads are regression checks, not an arbitrary-malformed-APK stress benchmark.
+- A killed Linux child may remain a zombie until its reaper runs; the test checks that it cannot
+  execute, not that the PID instantly disappears.
+- The order test uses controlled output; it does not demonstrate a real ASC scheduling race.
+- Immutable content-addressed pagination and lossless parsing of embedded newlines in ASC text
+  remain unsupported or unverified.
+- HTTP is loopback-only in these tests; there is no authenticated remote-deployment acceptance.
+- Local measurements do not imply remote CI success; inspect the commit's GitHub Actions checks.
