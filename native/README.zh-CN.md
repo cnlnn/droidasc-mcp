@@ -4,7 +4,7 @@
 
 运行 `droidasc-native`（Windows 为 `droidasc-native.exe`）默认通过 stdio 与 MCP 客户端通信。使用 Streamable HTTP 时，运行 `droidasc-native --http 8000`，连接 `http://127.0.0.1:8000/mcp`。接口不验证身份，只应在本机使用。
 
-Rust 程序可以直接读取 APK 和 DEX，无需安装 Python、Java 或 JADX。只有单独反编译 JVM class 时才需要 Java 和 Vineflower。
+Rust 程序直接读取 APK 和 DEX，也能列出 JAR、AAR 中的类并查看声明，无需安装 Python、Java 或 JADX。只有反编译 JVM class 时才需要 Java 和反编译器。
 
 从仓库根目录构建：
 
@@ -92,7 +92,7 @@ Java 无法直接表示的名字会加上 `$dex$` 前缀并转义。查询方法
 
 ## 可选工具
 
-- JVM 源码：将 `DROIDASC_MCP_JAVA` 指向 Java 可执行文件，将 `DROIDASC_MCP_VINEFLOWER_JAR` 指向可信的 Vineflower JAR。用 `apk_list_jvm_classes` 返回的路径选择 class。服务不会自行下载依赖。
+- JVM 源码：将 `DROIDASC_MCP_JAVA` 指向 Java 可执行文件。JDK 8、11 使用 CFR 0.152，把 `DROIDASC_MCP_CFR_JAR` 设为 `node native/setup-vineflower.mjs --cfr` 输出的路径。JDK 17、21、25 使用 Vineflower 1.12.0，把 `DROIDASC_MCP_VINEFLOWER_JAR` 设为 `node native/setup-vineflower.mjs` 输出的路径。脚本校验 SHA-256，服务不自动下载。两项同时设置时优先使用 Vineflower。
 - 单类复编：`node native/relink.mjs app.apk 'Lexample/ScreenKt;' new-output-dir`。需要 JDK、Android SDK、dexlib2 和 ASM，配置见[复编参数](README.md#optional-apk-recompilation)。Relink 会调整编译器看到的声明，结果单独统计。
 - 测试与打包：从仓库根目录运行 `node native/check.mjs path/to/fixture.apk`。使用 `node native/package.mjs BINARY FIXTURE_APK OUTPUT_DIR` 在当前平台打包，再用 `node native/verify-package.mjs OUTPUT_DIR FIXTURE_APK RECEIPT_JSON` 复验解压后的程序。
 

@@ -2,9 +2,9 @@
 
 [English](README.md) · 简体中文 · [v1.0.0-rc.1](https://github.com/cnlnn/droidasc-mcp/releases/tag/v1.0.0-rc.1)
 
-Droid ASC MCP 服务可以直接读取本地 APK 和 DEX。比如，要看启动页调用了哪些方法，可以先从 Manifest 找到入口 Activity，再查看方法源码和调用图，无需导出整个应用。也可以直接在命令行查询，结果以 JSON 返回。
+Droid ASC MCP 可以直接读取本地 **APK、DEX、JAR 和 AAR**。你可以从 Manifest 找到入口 Activity，跟踪 DEX 方法调用，或查看 Java 库中的类，无需解压整个文件。命令行查询返回 JSON。
 
-1.0 是继 Python 0.2.x 后的首个大版本，用 Rust 重写了服务端和反编译流程。**分析 APK 和 DEX 不需要 Python、Java 或 JADX。** 只有可选的 JVM class 反编译功能需要 Java 和 Vineflower。
+Rust 服务端分析 APK、DEX，列出 JVM 类或查看类声明时，都不需要 Python、Java 或 JADX。只有把 JVM 字节码还原成 Java 源码时才需要 Java。
 
 ## 下载
 
@@ -37,6 +37,12 @@ Droid ASC MCP 服务可以直接读取本地 APK 和 DEX。比如，要看启动
 Windows 下，JSON 中的路径可写成 `C:\\Tools\\DroidASC\\droidasc-native.exe` 和 `D:\\APKs`。多个目录在 Windows 上用分号分隔，在 Linux 上用冒号分隔。不设置时，只允许读取服务进程工作目录下的文件。
 
 使用本地 HTTP 客户端时，运行 `droidasc-native --http 8000`，连接 `http://127.0.0.1:8000/mcp`。这个接口没有身份验证，请勿对外开放。
+
+## 查看 JAR 或 AAR
+
+用 `load_artifact` 打开文件，将返回的 `analysis_id` 传给 `apk_list_jvm_classes`。再用列表中的原始 `path` 调用 `apk_get_jvm_class_outline` 查看声明，或调用 `apk_get_jvm_class_source` 逐类查看源码。JAR 中的路径例如 `org/example/Widget.class`，AAR 中则可能是 `classes.jar!/org/example/Widget.class`。DEX 调用图不适用于 JVM 字节码。
+
+[源码构建版](native/README.zh-CN.md) 可在 JDK 8、11 上使用 CFR，在 JDK 17、21、25 上使用 Vineflower。RC1 下载包不含 CFR 支持和 Windows Java 路径修复。
 
 ## 查看一个 APK
 

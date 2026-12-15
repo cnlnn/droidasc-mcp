@@ -12,11 +12,15 @@ import { fixtureEnv } from "./fixture-env.mjs";
 
 const binary = resolve(process.argv[2]);
 const jdk = resolve(process.argv[3] || process.env.JAVA_HOME);
-const jar = resolve(process.env.DROIDASC_MCP_VINEFLOWER_JAR);
-const jdkTool = name => join(jdk, "bin", name + (process.platform === "win32" ? ".exe" : ""));
+const compiler = process.env.FIXTURE_JDK || jdk;
+const backend = process.env.DROIDASC_MCP_VINEFLOWER_JAR ? "vineflower" : "cfr";
+const jarKey = "DROIDASC_MCP_" + backend.toUpperCase() + "_JAR";
+const jar = resolve(process.env[jarKey]);
+const jdkTool = name => join(name === "java" ? jdk : compiler, "bin", name + (process.platform === "win32" ? ".exe" : ""));
 const hash = data => createHash("sha256").update(data).digest("hex");
 const fixtures = fileURLToPath(new URL("../tests/fixtures/java/jvm_source/", import.meta.url));
-const tmp = mkdtempSync(join(tmpdir(), "vf-accept-"));
+const tmp = mkdtempSync(join(tmpdir(), "jvm source "));
+const privateJar = join(tmp, "trusted backend.jar");
 const base = "example/handoff/Variant.class";
 const inner = "example/handoff/Variant$Inner.class";
 const v11 = "META-INF/versions/11/" + base;
@@ -47,6 +51,8 @@ async function verify(options, failure) {
         for (const [file, prefix] of [["classes.jar", ""], ["lib.aar", "classes.jar!/"]]) {
             const path = join(tmp, file);
             const { analysis_id } = await call("load_artifact", { path });
+            const listing = await call("apk_list_jvm_classes", { analysis_id });
+            assert.deepEqual(listing.items.map(row => row.path).sort(), markers.map(([entry]) => prefix + entry).sort());
             if (failure) {
                 const q = { analysis_id, path: prefix + base };
                 const result = await call(tool, q, true);
@@ -62,7 +68,6 @@ async function verify(options, failure) {
                 let source = "";
                 assert(page.has_more);
                 assert.equal(page.source_reused, false);
-                const privateJar = join(tmp, "vineflower.jar");
                 renameSync(privateJar, privateJar + ".disabled");
                 for (;;) {
                     assert.equal(page.class_entry, member);
@@ -70,7 +75,7 @@ async function verify(options, failure) {
                     assert.equal(page.class_sha256, hash(readFileSync(join(tmp, "classes", member))));
                     assert.equal(page.artifact_sha256, hash(readFileSync(path)));
                     assert.equal(page.source_sha256, digest);
-                    assert.equal(page.backend, "vineflower");
+                    assert.equal(page.backend, backend);
                     source += page.source;
                     if (!page.has_more) break;
                     assert.equal(page.next_offset, Array.from(source).length);
@@ -98,11 +103,10 @@ try {
     execFileSync(jdkTool("jar"), ["cf", "classes.jar", "-C", "classes", "."], { cwd: tmp });
     execFileSync(jdkTool("jar"), ["cf", "lib.aar", "classes.jar"], { cwd: tmp });
     await verify({}, /backend_unavailable/);
-    await verify({ DROIDASC_MCP_VINEFLOWER_JAR: jar, DROIDASC_MCP_MAX_OUTPUT_BYTES: "8" }, /output exceeds/);
-    const privateJar = join(tmp, "vineflower.jar");
+    await verify({ [jarKey]: jar, DROIDASC_MCP_MAX_OUTPUT_BYTES: "8" }, /output exceeds/);
     copyFileSync(jar, privateJar);
-    await verify({ DROIDASC_MCP_VINEFLOWER_JAR: privateJar });
-    console.log("PASS six Vineflower selections, page reconstruction, missing backend, output budget");
+    await verify({ [jarKey]: privateJar });
+    console.log("PASS", backend, "JAR/AAR, six selections, page reconstruction, missing backend, output budget");
 } finally {
     rmSync(tmp, { recursive: true, force: true, maxRetries: 3 });
 }

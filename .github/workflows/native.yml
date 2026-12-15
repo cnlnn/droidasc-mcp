@@ -67,7 +67,13 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "17"
+          # Leave 17 as JAVA_HOME for the Android tools and fixture compiler.
+          java-version: |
+            8
+            11
+            21
+            25
+            17
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -76,6 +82,7 @@ jobs:
           name: acceptance-apk
           path: artifacts/native-fixture
       - run: node native/setup-vineflower.mjs
+      - run: node native/setup-vineflower.mjs --cfr
       - run: node --test native/host-evidence.test.mjs
       - uses: android-actions/setup-android@v4
         if: runner.os == 'Linux'
@@ -89,8 +96,8 @@ jobs:
             echo "KOTLIN_HOME=$(dirname "$(dirname "$compiler")")" >> "$GITHUB_ENV"
           fi
       - run: node native/check.mjs artifacts/native-fixture/app-debug.apk
-        env:
-          DROIDASC_MCP_VINEFLOWER_JAR: ${{ github.workspace }}/artifacts/vineflower-1.12.0.jar
+      - name: Test JAR and AAR source on Java 8, 11, 17, 21 and 25
+        run: node native/check-jdks.mjs
       - name: Pack and test extracted native program
         env: &hosted
           NATIVE_REQUIRE_HOSTED: '1'

@@ -7,7 +7,8 @@ For Streamable HTTP, run `droidasc-native --http 8000` and connect to
 `http://127.0.0.1:8000/mcp`. The endpoint has no authentication. Keep it on loopback.
 
 The Rust executable reads APKs and DEX files without Python, Java or JADX.
-Only JVM class source rendering needs Java and Vineflower. To build from the
+Listing JAR and AAR classes and reading declarations also works without Java.
+Only JVM source rendering needs Java and a decompiler. To build from the
 repository root:
 
 ```sh
@@ -226,12 +227,16 @@ None of this adds a JDK requirement to the native APK renderer.
 
 ## Optional JVM source
 
-For a separately selected physical JVM class, install a JDK and set
-DROIDASC_MCP_JAVA to the absolute java executable and DROIDASC_MCP_VINEFLOWER_JAR
-to a trusted standalone [Vineflower](https://github.com/Vineflower/vineflower)
-JAR. From the source tree, `node native/setup-vineflower.mjs` explicitly
-provisions a SHA-256 checked Maven build and prints its path. An existing
-verified JAR works offline. The server never downloads it. Select the exact
+Set `DROIDASC_MCP_JAVA` to the Java executable and configure one trusted backend:
+
+| Tested JDKs | Backend | Environment variable | Download from the source tree |
+|---|---|---|---|
+| 8, 11 | CFR 0.152 | `DROIDASC_MCP_CFR_JAR` | `node native/setup-vineflower.mjs --cfr` |
+| 17, 21, 25 | Vineflower 1.12.0 | `DROIDASC_MCP_VINEFLOWER_JAR` | `node native/setup-vineflower.mjs` |
+
+Set the variable to the SHA-256 verified path printed by the command.
+Vineflower takes precedence if both variables are set. The server never downloads a backend.
+Select the exact
 path from apk_list_jvm_classes; continuation pages reuse the latest render
 within that handle. JVM declarations do not require a JDK.
 

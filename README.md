@@ -2,9 +2,9 @@
 
 English · [简体中文](README.zh-CN.md) · [v1.0.0-rc.1](https://github.com/cnlnn/droidasc-mcp/releases/tag/v1.0.0-rc.1)
 
-The Droid ASC MCP server opens local APK and DEX files. Read the manifest, find a class, inspect a method and follow its references without exporting the whole app. The same executable also works as a JSON command-line tool.
+The Droid ASC MCP server opens local **APK, DEX, JAR and AAR** files. Read an Android manifest, trace DEX calls or inspect a Java library without exporting the whole archive. The same executable also works as a JSON command-line tool.
 
-Version 1.0 is the first major release line after the 0.2.x Python series. **APK and DEX analysis needs no Python, Java or JADX.** The optional JVM class decompiler uses Java and Vineflower.
+The Rust server needs no Python, Java or JADX for APK and DEX analysis or for listing JVM classes and reading their declarations. Only JVM source rendering needs Java.
 
 ## Download
 
@@ -37,6 +37,12 @@ Set the executable path and the directory containing your APKs. The client start
 On Windows, use paths such as `C:\\Tools\\DroidASC\\droidasc-native.exe` and `D:\\APKs` in JSON. Separate multiple directories with `;` on Windows or `:` on Linux. Without this setting, the server uses its working directory.
 
 For a local HTTP client, run `droidasc-native --http 8000` and connect to `http://127.0.0.1:8000/mcp`. The endpoint has no authentication. Keep it on loopback.
+
+## Inspect a JAR or AAR
+
+Open the archive with `load_artifact`, then pass its `analysis_id` to `apk_list_jvm_classes`. Use the exact returned `path`, for example `org/example/Widget.class` or `classes.jar!/org/example/Widget.class`, with `apk_get_jvm_class_outline` or `apk_get_jvm_class_source`. Source requests render one class at a time. DEX call graphs do not cover JVM bytecode.
+
+The [source build](native/README.md#optional-jvm-source) supports CFR on JDK 8 and 11 and Vineflower on JDK 17, 21 and 25. The RC1 downloads predate CFR support and the Windows Java path fix.
 
 ## Inspect an APK
 

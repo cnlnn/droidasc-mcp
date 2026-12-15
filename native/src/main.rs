@@ -735,7 +735,7 @@ impl Server {
         }))
     }
     #[tool(
-        description = "Render one physical JVM class path as Java with the optional offline Vineflower backend. Offsets count Unicode code points."
+        description = "Render one physical JVM class path as Java with Vineflower or CFR. Offsets count Unicode code points."
     )]
     fn apk_get_jvm_class_source(&self, Parameters(q): Parameters<XmlEntry>) -> CallToolResult {
         reply(self.with(&q.analysis_id, |a| {

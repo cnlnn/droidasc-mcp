@@ -1,4 +1,4 @@
-//! Optional trusted Vineflower CLI. Input is one class, never the classpath.
+//! Optional JVM decompilers. Input is one class, never the classpath.
 use crate::{artifact::Artifact, storage};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
@@ -10,21 +10,51 @@ use std::{
     process::{Command, Stdio},
 };
 
-fn render(bytes: &[u8], max: u64) -> Result<String> {
-    let jar = PathBuf::from(
-        env::var_os("DROIDASC_MCP_VINEFLOWER_JAR")
-            .context("backend_unavailable: configure DROIDASC_MCP_VINEFLOWER_JAR")?,
-    )
-    .canonicalize()
-    .context("backend_unavailable: Vineflower JAR not found")?;
-    ensure!(
-        jar.is_file(),
-        "backend_unavailable: expected a Vineflower JAR"
-    );
+fn java_path(path: PathBuf) -> Result<PathBuf> {
+    let canonical = path.canonicalize()?;
+    // HotSpot cannot reliably locate its modules or load a JAR via a verbatim path.
+    #[cfg(windows)]
+    {
+        use std::path::{Component, Prefix};
+        let mut parts = canonical.components();
+        if let Some(Component::Prefix(prefix)) = parts.next() {
+            let mut plain = match prefix.kind() {
+                Prefix::VerbatimDisk(drive) => PathBuf::from(format!("{}:\\", drive as char)),
+                Prefix::VerbatimUNC(host, share) => {
+                    let mut unc = std::ffi::OsString::from(r"\\");
+                    unc.push(host);
+                    unc.push(r"\");
+                    unc.push(share);
+                    PathBuf::from(unc)
+                }
+                _ => return Ok(canonical),
+            };
+            ensure!(parts.next() == Some(Component::RootDir), "invalid JVM path");
+            plain.push(parts.as_path());
+            ensure!(plain.canonicalize()? == canonical, "ambiguous JVM path");
+            return Ok(plain);
+        }
+    }
+    Ok(canonical)
+}
+
+fn render(bytes: &[u8], max: u64) -> Result<(&'static str, String)> {
+    let (backend, jar) = match (
+        env::var_os("DROIDASC_MCP_VINEFLOWER_JAR"),
+        env::var_os("DROIDASC_MCP_CFR_JAR"),
+    ) {
+        (Some(path), _) => ("vineflower", path),
+        (None, Some(path)) => ("cfr", path),
+        _ => anyhow::bail!(
+            "backend_unavailable: configure DROIDASC_MCP_VINEFLOWER_JAR or DROIDASC_MCP_CFR_JAR"
+        ),
+    };
+    let jar = java_path(jar.into()).context("backend_unavailable: JVM backend JAR not found")?;
+    ensure!(jar.is_file(), "backend_unavailable: expected a JAR file");
     let java = env::var_os("DROIDASC_MCP_JAVA").unwrap_or_else(|| "java".into());
     let java = PathBuf::from(java);
     let java = if java.components().count() > 1 {
-        java.canonicalize()?
+        java_path(java)?
     } else {
         java
     };
@@ -40,14 +70,16 @@ fn render(bytes: &[u8], max: u64) -> Result<String> {
     }
     // One input path and no destination select the console saver. Never allow
     // class names from an archive to become output paths or command arguments.
-    let mut child = command
+    if backend == "vineflower" {
+        command.arg("-XX:-CreateCoredumpOnCrash");
+    }
+    command
         .args([
             "-Xmx256m",
             "-XX:+UseSerialGC",
             "-XX:CompressedClassSpaceSize=64m",
             "-XX:ReservedCodeCacheSize=64m",
             "-XX:ActiveProcessorCount=2",
-            "-XX:-CreateCoredumpOnCrash",
             "-XX:-UsePerfData",
             "-Djava.io.tmpdir=.",
             "-Duser.home=.",
@@ -56,13 +88,24 @@ fn render(bytes: &[u8], max: u64) -> Result<String> {
             "-Dsun.stdout.encoding=UTF-8",
             "-jar",
         ])
-        .arg(jar)
-        .args([
+        .arg(jar);
+    if backend == "cfr" {
+        command.args([
+            "selected.class",
+            "--silent",
+            "true",
+            "--innerclasses",
+            "false",
+        ]);
+    } else {
+        command.args([
             "--thread-count=1",
             "--include-runtime=0",
             "--log-level=error",
             "selected.class",
-        ])
+        ]);
+    }
+    let mut child = command
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .stdout(Stdio::piped())
@@ -81,9 +124,17 @@ fn render(bytes: &[u8], max: u64) -> Result<String> {
     }
     let status = child.wait()?;
     result?;
-    ensure!(!too_large, "Vineflower output exceeds configured budget");
-    ensure!(status.success(), "Vineflower process failed");
+    ensure!(!too_large, "{backend} output exceeds configured budget");
+    ensure!(status.success(), "{backend} process failed");
     let mut response = String::from_utf8(output)?;
+    if backend == "cfr" {
+        let (_, source) = response.split_once("*/").context("missing CFR source")?;
+        ensure!(
+            response.starts_with("/*") && !source.trim().is_empty(),
+            "invalid CFR source"
+        );
+        return Ok((backend, source.trim_start().to_owned()));
+    }
     let (header, _) = response
         .split_once('\n')
         .context("missing Vineflower source")?;
@@ -96,7 +147,7 @@ fn render(bytes: &[u8], max: u64) -> Result<String> {
         !response.trim().is_empty() && !response.lines().any(|line| line.starts_with("ERROR:")),
         "Vineflower failed to render the selected class"
     );
-    Ok(response)
+    Ok((backend, response))
 }
 
 pub struct Rendered {
@@ -111,13 +162,13 @@ impl Artifact {
         let max =
             env::var("DROIDASC_MCP_MAX_OUTPUT_BYTES").map_or(Ok(64u64 << 20), |s| s.parse())?;
         let (mut out, bytes) = self.jvm_class(path)?;
-        let source = render(&bytes, max)?;
+        let (backend, source) = render(&bytes, max)?;
         let total = source.chars().count();
         let metadata = out.as_object_mut().context("invalid class metadata")?;
         for key in ["fields", "methods", "interfaces"] {
             metadata.remove(key);
         }
-        out["backend"] = json!("vineflower");
+        out["backend"] = json!(backend);
         out["source_scope"] = json!("single_physical_jvm_class");
         out["source_format"] = json!("java");
         out["page_unit"] = json!("unicode_code_points");
