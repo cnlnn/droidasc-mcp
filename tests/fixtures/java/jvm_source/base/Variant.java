@@ -11,6 +11,10 @@ public class Variant {
         return "release-eight";
     }
 
+    public String relay() {
+        return marker();
+    }
+
     public int add(int value) {
         return count + value;
     }

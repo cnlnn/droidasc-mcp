@@ -285,7 +285,7 @@ pub struct Rendered {
     owner: String,
     method: Option<String>,
     header: Value,
-    source: String,
+    pub(crate) source: String,
     links: Vec<MemberReference>,
     total: usize,
     cursor: (usize, usize),
@@ -611,6 +611,7 @@ impl Artifact {
                     out["source_unit"]["selected_member"] = json!(selected);
                 }
             }
+            out["projections"] = json!(rendered.projections);
             let source = rendered.source;
             let mut links = rendered.member_references;
             normalize_links(&source, &mut links)?;

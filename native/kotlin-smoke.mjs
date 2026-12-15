@@ -53,6 +53,13 @@ class OptionalLabel(val title: String?, var note: String?, val required: String)
     fun widened(): String? = required
 }
 class NullableOnly(var name: String?) { fun read(): String? = name }
+class Nullable {
+    fun keep(value: String?): String? = value
+    fun absent(): String? = null
+    fun literal(): String = "hello\\$\\n\\t𐐀"
+    fun fallback(value: String?): String = value ?: "missing"
+    fun both(a: String?, b: String?): String? = a ?: b
+}
 class Lookup {
     fun dense(x: Int): Int = when(x) {
         -2 -> 42
@@ -115,7 +122,7 @@ class Bad(val x: Int) { val twice: Int get() = x * 2 }
     assert.equal(page.source+tail.source,source);
     assert.equal((await call("apk_get_class_source",target)).source,java.source);
     const properties=[];
-    for (const name of ["Counter","Label","OptionalLabel","NullableOnly","Lookup"]) {
+    for (const name of ["Counter","Label","OptionalLabel","NullableOnly","Lookup","Nullable"]) {
         const class_name="Lsample/"+name+";";
         const result=await call("apk_get_class_source",{...kotlin,class_name});
         assert.equal(result.format,"kotlin");
@@ -134,6 +141,8 @@ class Bad(val x: Int) { val twice: Int get() = x * 2 }
     assert(optional.includes("fun current(): kotlin.String? = this.note"));
     assert(optional.includes("fun widened(): kotlin.String? = this.required"));
     assert(nullable.includes("class NullableOnly(var name: kotlin.String?)"));
+    assert(properties[5].source.includes('value ?: "missing"'));
+    assert(properties[5].source.includes('a ?: b'));
     assert.equal(lookup.match(/when \(x\)/g)?.length,2);
     assert.match(lookup,/-2 -> 42[\s\S]*2 -> 0[\s\S]*else -> 90/);
     assert.match(lookup,/-9000 -> 6[\s\S]*90000 -> 7[\s\S]*else -> -7/);
@@ -221,6 +230,20 @@ public class Optional {
     const options=optionCheck("original.jar");
     assert.equal(options.trim().split(/\s+/).length,27);
     assert.equal(optionCheck("recovered.jar"),options);
+    write("Strings.java", `public class Strings {
+        public static void main(String[] args) {
+            sample.Nullable s = new sample.Nullable();
+            System.out.println(s.literal() + s.absent());
+            for (String a : new String[]{null, "", "text"}) {
+                System.out.println(s.keep(a) + ":" + s.fallback(a));
+                for (String b : new String[]{null, "", "other"}) System.out.println(s.both(a,b));
+            }
+        }
+    }`);
+    run("javac","-proc:none","--release","8","-cp","original.jar","Strings.java");
+    const strings=jar=>run("java","-cp",[jar,".",resolve(KOTLIN_HOME,"lib","kotlin-stdlib.jar")].join(delimiter),"Strings");
+    assert.equal(strings("recovered.jar"),strings("original.jar"));
+    console.log("PASS Kotlin nullable joins, Elvis expressions and supplementary characters");
     console.log("PASS Kotlin nullable String mixed and nullable-only properties: 27 JVM comparisons");
     write("Branches.java",`import sample.Lookup;
 public class Branches {

@@ -6,6 +6,7 @@ use radguard::{
 };
 use std::{collections::BTreeMap, fmt::Write};
 mod properties;
+mod strings;
 mod switch;
 use properties::{Property, descriptor, kotlin_type};
 
@@ -161,7 +162,7 @@ fn signatures<'a>(mut bytes: &[u8], names: &[&'a str], owner: &str) -> Result<Si
             tag(&mut f, 50)?;
             let (n, t) = parameter(&mut f)?;
             ensure!(
-                matches!(t, 'I' | 'Z') && !params.iter().any(|&(other, _)| other == n),
+                matches!(t, 'I' | 'Z' | '?') && !params.iter().any(|&(other, _)| other == n),
                 "unsupported Kotlin parameter"
             );
             params.push((n, t));
@@ -463,6 +464,8 @@ pub fn render(dex: &DexFile<'_>, class: &ClassDef) -> Result<SourceOutput> {
                 &params,
                 ret,
             )?
+        } else if matches!(ret, 'S' | '?') {
+            strings::render(dex, &words, body.registers_size, &params, ret == '?')?
         } else {
             ensure!(
                 matches!(m.return_type, "I" | "Z"),

@@ -38,6 +38,7 @@ pub struct MemberReference {
 pub struct SourceOutput {
     pub source: String,
     pub member_references: Vec<MemberReference>,
+    pub projections: std::collections::BTreeSet<&'static str>,
 }
 
 impl SourceOutput {
@@ -49,6 +50,7 @@ impl SourceOutput {
         }
         self.source.push_str(&other.source);
         self.member_references.extend(other.member_references);
+        self.projections.extend(other.projections);
     }
 }
 
@@ -3339,7 +3341,11 @@ pub fn escape_java_string(value: &str) -> String {
             '\n' => escaped.push_str("\\n"),
             '\t' => escaped.push_str("\\t"),
             ' '..='~' => escaped.push(character),
-            character => escaped.push_str(&format!("\\u{:04x}", u32::from(character))),
+            character => {
+                for unit in character.encode_utf16(&mut [0; 2]) {
+                    escaped.push_str(&format!("\\u{unit:04x}"));
+                }
+            }
         }
     }
     escaped.push('"');
@@ -3533,6 +3539,10 @@ pub fn format_java_char(unit: u16) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn java_unicode_escapes_are_utf16_units() {
+        assert_eq!(super::escape_java_string("a\u{10400}b"), "\"a\\ud801\\udc00b\"");
+    }
     use super::{format_array_data, format_dad_f64, format_java_char, format_java_f32, format_java_f64};
     use crate::types::descriptor_to_java_enhanced;
 

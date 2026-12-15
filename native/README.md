@@ -27,8 +27,9 @@ running request also stops the worker. Reconnect and reopen the file.
 | Environment variable | Default | What it limits |
 | --- | ---: | --- |
 | `DROIDASC_MCP_MAX_APK_BYTES` | 2 GiB | Input size and cumulative DEX size |
-| `DROIDASC_MCP_MAX_DEX_SESSION_BYTES` | 4 GiB | Private files per worker: snapshots, cached DEX, reference results and JVM inputs |
+| `DROIDASC_MCP_MAX_DEX_SESSION_BYTES` | 4 GiB | Per-worker budget shared by snapshots, cached DEX, nested JARs, JVM relation records, query caches and temporary class files |
 | `DROIDASC_MCP_TIMEOUT_SECONDS` | 120 | Request duration in seconds |
+| `DROIDASC_MCP_JAVA_TIMEOUT_SECONDS` | Request timeout | Optional shorter deadline for the Java subprocess, including output collection and exit |
 | `DROIDASC_MCP_MAX_WORKER_MEMORY_BYTES` | 2 GiB | Worker address space on Linux |
 
 `server_status.private_bytes` counts private file bytes, not resident memory.
@@ -57,9 +58,13 @@ Choose `domain: "dex"` or `"jvm"` for mixed archives. Direct DEX entries take pr
 {"analysis_id":"1","domain":"jvm","method_descriptor":"Lorg/example/Widget;->draw(I)V","direction":"both","depth":2}
 ```
 
-JVM edges record byte offsets and symbolic targets, not runtime implementations. Incoming references span physical versions. Ambiguous external definitions are not expanded. The result counts unresolved `invokedynamic` sites separately. JVM type references cover owners of field and method instructions, not arbitrary type mentions.
+JVM edges record byte offsets and symbolic targets. For JVM calls, `resolution_mode: "candidates"` adds possible implementation paths to virtual and interface edges and reports LambdaMetafactory implementation handles separately on the first outgoing page. These are not observed calls. The default is `exact`. JVM type references cover owners of field and method instructions, not arbitrary type mentions.
 
-Use `search_source` with a literal `query` and a DEX `class_name` or JVM `path`. Page through matching lines with `next_offset`. Without a selector, start at `class_offset: 0` and follow `next_class_offset` after each class. `get_decompilation_diagnostics` reports source markers, not a compilation verdict.
+Use `jvm_release: 17` on JVM symbols, references, hierarchy or graphs to select the highest physical version up to 17 in each JAR. This is an explicit overlay, not manifest-aware class loading. Without it, inventories include every version. Selecting a versioned graph or hierarchy root by path pins the overlay to that version (8 for its base). Separate JARs remain distinct. Non-ZIP nested JARs appear in `skipped_non_zip_jars`; CRC failures and ambiguous paths are errors.
+
+`search_symbols` defaults to case-insensitive `contains`. Use `case_sensitive: true` or set `match_mode` to `prefix` or `exact`. Full descriptors remain exact. Reuse the same query and filters with `next_cursor`. The most recent symbol and line searches per handle can reuse cached matches. Legacy `apk_*` matching rules are unchanged.
+
+Use `search_source` with a literal `query` and a DEX `class_name` or JVM `path`. Page through matching lines with `next_offset`. Without a selector, start at `class_offset: 0` and follow `next_class_offset` after each class. `get_decompilation_diagnostics` reports the renderer's projections, not a compilation verdict. Use `include_diagnostics: true` on `search_source` or `export_sources` to include this information.
 
 `export_sources` returns text pages without writing server files. The source checkout includes a client for saving all classes or a package:
 

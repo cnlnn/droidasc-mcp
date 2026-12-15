@@ -448,6 +448,7 @@ impl<'a> Decompiler<'a> {
             let args: Vec<_> = (0..parameters.len()).map(|i| format!("p{i}")).collect();
             let formals: Vec<_> = parameters.iter().zip(&args)
                 .map(|(ty, arg)| format!("{ty} {arg}")).collect();
+            output.projections.insert("implicit_super");
             output.source.push_str("\n    // Java only: no DEX constructor; prevent an implicit super().\n");
             output.source.push_str(&format!(
                 "    private {name}({}) {{\n        super({});\n    }}\n",
@@ -512,11 +513,19 @@ impl<'a> Decompiler<'a> {
             output = self.write_method(output, descriptor, &name, interface, enumeration.is_some(),method, annotations, void_override, exact.as_mut())?;
         }
         if self.include_metadata {
+            let before = output.source.len();
             self.contracts.write_overrides(&self.dex, class, &mut output.source);
+            if output.source.len() != before {
+                output.projections.insert("erased_contract");
+            }
             crate::singleton::restore(&self.dex, class, &mut output);
         }
         if let Some(exact) = exact {
+            let before = output.source.len();
             exact.emit(&mut output.source);
+            if output.source.len() != before {
+                output.projections.insert("exact_calls");
+            }
         }
         if !synthetic_members.is_empty() {
             for r in &mut output.member_references {
@@ -825,6 +834,7 @@ impl<'a> Decompiler<'a> {
             None
         };
         if self.contracts.rethrows(method.method_idx) {
+            output.projections.insert("sam_throws");
             output.source.push_str("/* Java only: DEX throws Throwable; preserve identity on an erased SAM */ <E extends Throwable> ");
             exceptions = vec!["E".into()];
         }
@@ -1465,6 +1475,7 @@ pub fn decompile_dex_bytes(
     Ok(match decompiler.decompile_class(dalvik_class_fmt)? {
         Some(output) => output,
         None => SourceOutput {
+            projections: Default::default(),
             source: format!(
                 "Error: Class {dalvik_class_fmt} not found in the reconstructed DEX."
             ),

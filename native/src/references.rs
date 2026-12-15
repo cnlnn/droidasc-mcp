@@ -21,24 +21,28 @@ pub struct ReferenceCache {
     kind: Kind,
     descriptor: String,
     scanned: u64,
+    rows: StoredRows,
+}
+
+pub(crate) struct StoredRows {
     file: File,
     index: Vec<Record>,
 }
 
-struct Pending {
+pub(crate) struct Pending {
     output: BufWriter<File>,
     index: Vec<Record>,
 }
 
 impl Pending {
-    fn new() -> Result<Self> {
+    pub(crate) fn new() -> Result<Self> {
         Ok(Self {
             output: BufWriter::new(tempfile::tempfile()?),
             index: Vec::new(),
         })
     }
 
-    fn push(&mut self, row: &Value) -> Result<()> {
+    pub(crate) fn push(&mut self, row: &Value) -> Result<()> {
         let bytes = serde_json::to_vec(row)?;
         let hash = Sha256::digest(&bytes);
         let size = (bytes.len() + hash.len()) as u64;
@@ -53,24 +57,25 @@ impl Pending {
         Ok(())
     }
 
-    fn finish(self, kind: Kind, descriptor: &str, scanned: u64) -> Result<ReferenceCache> {
+    pub(crate) fn finish(self) -> Result<StoredRows> {
         let file = self.output.into_inner()?;
         ensure!(
             file.metadata()?.len() == self.index.last().map_or(0, |r| r.end),
-            "partial reference cache"
+            "partial row cache"
         );
-        Ok(ReferenceCache {
-            kind,
-            descriptor: descriptor.to_owned(),
-            scanned,
+        Ok(StoredRows {
             file,
             index: self.index,
         })
     }
 }
 
-impl ReferenceCache {
-    fn read(&mut self, offset: usize, limit: usize) -> Result<Vec<Value>> {
+impl StoredRows {
+    pub(crate) fn len(&self) -> usize {
+        self.index.len()
+    }
+
+    pub(crate) fn read(&mut self, offset: usize, limit: usize) -> Result<Vec<Value>> {
         let mut rows = Vec::new();
         if offset >= self.index.len() {
             return Ok(rows);
@@ -88,10 +93,7 @@ impl ReferenceCache {
             bytes.resize(length, 0);
             reader.read_exact(&mut bytes)?;
             let (row, digest) = bytes.split_at(length - 32);
-            ensure!(
-                Sha256::digest(row)[..] == *digest,
-                "invalid reference cache"
-            );
+            ensure!(Sha256::digest(row)[..] == *digest, "invalid row cache");
             rows.push(serde_json::from_slice(row)?);
             start = record.end;
         }
@@ -320,9 +322,9 @@ impl Artifact {
         if let Some(cache) = self.ref_cache.as_mut()
             && cache.kind == target
             && cache.descriptor == descriptor
-            && let Ok(rows) = cache.read(offset, limit)
+            && let Ok(rows) = cache.rows.read(offset, limit)
         {
-            let mut result = response(rows, cache.index.len(), cache.scanned, true, true);
+            let mut result = response(rows, cache.rows.len(), cache.scanned, true, true);
             result["sha256"] = json!(self.digest);
             return Ok(result);
         }
@@ -401,7 +403,14 @@ impl Artifact {
                 }
             }
         }
-        self.ref_cache = pending.and_then(|p| p.finish(target, descriptor, scanned).ok());
+        self.ref_cache = pending
+            .and_then(|p| p.finish().ok())
+            .map(|rows| ReferenceCache {
+                kind: target,
+                descriptor: descriptor.to_owned(),
+                scanned,
+                rows,
+            });
         let mut result = response(items, total, scanned, false, self.ref_cache.is_some());
         result["sha256"] = json!(self.digest);
         Ok(result)
@@ -418,7 +427,7 @@ mod tests {
         for i in 0..4 {
             pending.push(&json!({"row":i})).unwrap();
         }
-        let mut cache = pending.finish(Kind::Method, "LCase;->run()V", 5).unwrap();
+        let mut cache = pending.finish().unwrap();
         assert_eq!(
             cache.read(2, usize::MAX).unwrap(),
             vec![json!({"row":2}), json!({"row":3})]

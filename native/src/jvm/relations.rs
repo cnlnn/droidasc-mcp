@@ -19,6 +19,9 @@ pub(crate) struct Relations {
     pub(crate) fields: Vec<String>,
     pub(crate) edges: Vec<Edge>,
     pub(crate) dynamic: usize,
+    pub(crate) lambdas: Vec<Edge>,
+    pending: Vec<(u16, String, usize)>,
+    pub(crate) virtual_bodies: Vec<usize>,
 }
 
 impl Pool<'_> {
@@ -43,12 +46,29 @@ impl Pool<'_> {
         Ok(symbol)
     }
 
-    fn attribute<'a>(&self, r: &mut Reader<'a>) -> Result<(bool, &'a [u8])> {
+    fn attribute<'a>(&self, r: &mut Reader<'a>) -> Result<(&[u8], &'a [u8])> {
         let Some(Constant::Text(name)) = self.0.get(usize::from(r.word()?)) else {
             bail!("invalid attribute name")
         };
         let size = r.dword()? as usize;
-        Ok((*name == b"Code", r.take(size)?))
+        Ok((name, r.take(size)?))
+    }
+
+    fn method_handle(&self, index: u16) -> Result<(u16, String, String)> {
+        let (15, kind, reference) = self.pair(index)? else {
+            bail!("expected method handle")
+        };
+        let (10 | 11, owner, nt) = self.pair(reference)? else {
+            bail!("expected method reference")
+        };
+        let (12, name, descriptor) = self.pair(nt)? else {
+            bail!("expected method signature")
+        };
+        Ok((
+            kind,
+            self.class(owner)?,
+            self.member(name, descriptor, true)?,
+        ))
     }
 }
 
@@ -98,6 +118,56 @@ fn charge(remaining: &mut usize, size: usize) -> Result<()> {
 }
 
 impl Relations {
+    // The factory invocation creates an object, not a direct call to its body.
+    // Keep the implementation handle separate from exact instruction edges.
+    fn bootstrap(&mut self, pool: &Pool, data: &[u8], remaining: &mut usize) -> Result<()> {
+        let mut r = Reader(data);
+        let mut handles = Vec::new();
+        for _ in 0..r.word()? {
+            let reference = r.word()?;
+            let count = usize::from(r.word()?);
+            let mut args = Reader(r.take(count * 2)?);
+            let handle = if count >= 3
+                && let Ok((6, owner, method)) = pool.method_handle(reference)
+                && owner == "java/lang/invoke/LambdaMetafactory"
+                && (method.starts_with("metafactory(") || method.starts_with("altMetafactory("))
+            {
+                args.word()?;
+                Some(args.word()?)
+            } else {
+                None
+            };
+            handles.push(handle);
+        }
+        ensure!(r.0.is_empty(), "trailing BootstrapMethods data");
+        for (bootstrap, caller, offset) in std::mem::take(&mut self.pending) {
+            let handle = handles
+                .get(usize::from(bootstrap))
+                .context("invalid bootstrap method index")?;
+            if let Some(index) = handle {
+                let (kind, owner, member) = pool.method_handle(*index)?;
+                let kind = match kind {
+                    5 => "invokevirtual",
+                    6 => "invokestatic",
+                    7 => "invokespecial",
+                    8 => "newinvokespecial",
+                    9 => "invokeinterface",
+                    _ => bail!("invalid lambda implementation handle"),
+                };
+                charge(remaining, size_of::<Edge>() + owner.len() + member.len())?;
+                self.lambdas.push(Edge {
+                    caller,
+                    owner,
+                    member,
+                    offset,
+                    kind,
+                });
+                self.dynamic -= 1;
+            }
+        }
+        Ok(())
+    }
+
     fn instructions(
         &mut self,
         pool: &Pool,
@@ -129,6 +199,8 @@ impl Relations {
             };
             if op == 0xba {
                 ensure!(tag == 18 && r.word()? == 0, "invalid invokedynamic");
+                charge(remaining, size_of::<(u16, String, usize)>() + caller.len())?;
+                self.pending.push((owner, caller.to_owned(), offset));
                 self.dynamic += 1;
                 continue;
             }
@@ -211,7 +283,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Relations> {
             let mut has_code = false;
             for _ in 0..r.word()? {
                 let (code, data) = pool.attribute(&mut r)?;
-                if code && method {
+                if code == b"Code" && method {
                     ensure!(!has_code, "duplicate Code attribute");
                     out.code(&pool, &symbol, data, &mut remaining)?;
                     has_code = true;
@@ -222,15 +294,25 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Relations> {
                     has_code == (flags & 0x0500 == 0),
                     "invalid abstract/native method body"
                 );
+                if has_code && flags & (0x0002 | 0x0008) == 0 && !symbol.starts_with('<') {
+                    out.virtual_bodies.push(out.methods.len());
+                }
                 out.methods.push(symbol);
             } else {
                 out.fields.push(symbol);
             }
         }
     }
+    let mut bootstrap_seen = false;
     for _ in 0..r.word()? {
-        pool.attribute(&mut r)?;
+        let (name, data) = pool.attribute(&mut r)?;
+        if name == b"BootstrapMethods" {
+            ensure!(!bootstrap_seen, "duplicate BootstrapMethods");
+            bootstrap_seen = true;
+            out.bootstrap(&pool, data, &mut remaining)?;
+        }
     }
+    ensure!(out.pending.is_empty(), "missing BootstrapMethods");
     ensure!(r.0.is_empty(), "trailing class bytes");
     Ok(out)
 }

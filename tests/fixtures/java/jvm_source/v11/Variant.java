@@ -5,6 +5,10 @@ public class Variant {
         return "release-eleven";
     }
 
+    public String relay() {
+        return marker();
+    }
+
     public int add(int value) {
         return value + 11;
     }

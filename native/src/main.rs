@@ -577,15 +577,21 @@ impl Server {
     ) -> CallToolResult {
         reply(self.with(&q.target.analysis_id, |a| {
             let class = dex::class_descriptor(&q.target.class_name)?;
+            anyhow::ensure!(
+                q.resolution_mode.as_deref().unwrap_or("exact") == "exact",
+                "resolution_mode candidates requires get_call_graph"
+            );
             if q.jvm(a)? {
-                a.jvm_relations()?.hierarchy(&class, q.path.as_deref())
+                a.jvm_relations()?
+                    .view(q.jvm_release)?
+                    .hierarchy(&class, q.path.as_deref())
             } else {
                 a.hierarchy(&class)
             }
         }))
     }
     #[tool(
-        description = "Static call sites by method_descriptor Lowner;->name(args)return. Direction: callers, callees or both. JVM uses symbolic owners, not virtual dispatch."
+        description = "Static call sites by method_descriptor Lowner;->name(args)return. Direction: callers, callees or both. Use jvm_release for a version overlay; resolution_mode candidates adds possible implementations, never runtime observations."
     )]
     fn get_call_graph(&self, Parameters(q): Parameters<unified::Query<Graph>>) -> CallToolResult {
         reply(self.with(&q.target.selector.analysis_id, |a| q.graph(a)))
@@ -600,10 +606,13 @@ impl Server {
         reply(self.with(&q.target.analysis_id, |a| q.references(a)))
     }
     #[tool(
-        description = "Search symbols by literal name. Kind: class, method, field or all. Choose domain dex or jvm for mixed inputs."
+        description = "Search classes and members (kind: class, method, field, all). Defaults to case-insensitive contains. Use match_mode exact, prefix or contains and case_sensitive to override."
     )]
-    fn search_symbols(&self, Parameters(q): Parameters<unified::Query<Search>>) -> CallToolResult {
-        reply(self.with(&q.target.analysis_id, |a| q.search(a)))
+    fn search_symbols(
+        &self,
+        Parameters(q): Parameters<unified::Query<unified::Symbols>>,
+    ) -> CallToolResult {
+        reply(self.with(&q.target.page.analysis_id, |a| q.search(a)))
     }
     #[tool(
         description = "Stream Java source as text, one class per page. Select class_name for DEX or path for JVM, or walk the inventory by class_offset. No files written on the server."

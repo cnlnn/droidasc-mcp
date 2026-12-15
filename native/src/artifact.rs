@@ -31,7 +31,10 @@ pub struct Artifact {
     pub classes: OnceLock<Arc<Directory>>,
     pub source: Option<crate::dex::Rendered>,
     pub jvm_rendered: Option<crate::jvm_source::Rendered>,
+    pub(crate) jvm_archives: crate::jvm::archives::Cache,
     pub jvm_index: Option<crate::jvm::index::Index>,
+    pub symbol_cache: Option<crate::search::Cache>,
+    pub line_cache: Option<crate::unified::LineCache>,
     pub ref_cache: Option<crate::references::ReferenceCache>,
 }
 
@@ -649,7 +652,10 @@ impl Artifact {
             classes: OnceLock::new(),
             source: None,
             jvm_rendered: None,
+            jvm_archives: Default::default(),
             jvm_index: None,
+            symbol_cache: None,
+            line_cache: None,
             ref_cache: None,
         })
     }

@@ -33,8 +33,16 @@ try{
     assert.equal((await call("server_status",{})).result.structuredContent.private_bytes,bytes);
     assert((await call("close_artifact",{analysis_id})).result.structuredContent.closed);
     assert.equal((await call("server_status",{})).result.structuredContent.private_bytes,0);
-    assert((await call("load_artifact",{path:process.argv[3]})).result.structuredContent.analysis_id);
+    const reopened=(await call("load_artifact",{path:process.argv[3]})).result.structuredContent.analysis_id;
+    assert(reopened);
     console.log("PASS storage budget, denied second snapshot and resource, release and reopen");
+    const query={analysis_id:reopened,query:"mArKeR",kind:"method",limit:1};
+    const first=(await call("search_symbols",query)).result.structuredContent;
+    assert.equal(first.query_cache.stored,false);
+    assert.equal(first.total,2);
+    const second=(await call("search_symbols",{...query,cursor:first.next_cursor})).result.structuredContent;
+    assert.equal(second.next_cursor,null);
+    assert.notDeepEqual(first.items,second.items);
     const invalid=await call("apk_get_class_outline",{analysis_id});
     assert(invalid.error || invalid.result.isError);
     assert.equal((await call("server_status",{})).result.structuredContent.open_count,1);

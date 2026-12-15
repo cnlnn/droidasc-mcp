@@ -490,8 +490,7 @@ pub(crate) fn optimize_for_decompilation_enhanced(graph: &mut Graph, return_type
     refresh_primitive_moves(graph);
     refresh_reference_copies(graph);
     refresh_reference_results(graph);
-    recover_storage_joins(graph);
-    widen_return_joins(graph, return_type);
+    reference_join::recover(graph, return_type);
     widen_checked_object_joins(graph);
 }
 
@@ -610,98 +609,7 @@ fn refresh_reference_copies(graph: &mut Graph) {
     }
 }
 
-// DEX has no local type for a phi. When every use stores the value into
-// the same reference type, that destination can disambiguate a null or a
-// mixed Object[] element. Never widen receivers, indices or invocation args.
-fn recover_storage_joins(graph: &mut Graph) {
-    fn sink(stmt: &Statement, graph: &Graph) -> Option<(VariableId, String)> {
-        let (value, ty) = match stmt {
-            Statement::StaticPut { value, field } => (value, field.ty.to_string()),
-            Statement::InstancePut(store) => (&store.value, store.field.ty.to_string()),
-            Statement::ArrayStore(store) => (
-                &store.value,
-                value_type(&store.array, graph)?
-                    .strip_prefix('[')?
-                    .to_owned(),
-            ),
-            _ => return None,
-        };
-        let Value::Variable(id) = value else {
-            return None;
-        };
-        (ty.starts_with('L') && !graph.variables.is_declared(*id)).then_some((*id, ty))
-    }
-    let statements = || graph.rpo.iter().flat_map(|&n| &graph.nodes[n].statements);
-    let mut joins = HashMap::new();
-    for stmt in statements() {
-        if let Some((id, ty)) = sink(stmt, graph)
-            && graph
-                .variables
-                .get(id)
-                .and_then(|v| v.ty.as_deref())
-                .is_some_and(|current| current.starts_with('L') && current != ty)
-        {
-            joins.insert(id, (ty, HashSet::new(), false));
-        }
-    }
-    if joins.is_empty() {
-        return;
-    }
-    let mut uses = Vec::new();
-    for stmt in statements() {
-        let mut accepted = sink(stmt, graph);
-        stmt.collect_used_variables_vec(&mut uses);
-        for id in uses.drain(..) {
-            if let Some((ty, _, _)) = joins.get(&id) {
-                if accepted
-                    .as_ref()
-                    .is_some_and(|(target, expected)| *target == id && ty == expected)
-                {
-                    accepted = None;
-                } else {
-                    joins.remove(&id);
-                }
-            }
-        }
-        let Some(id) = stmt.defined_variable() else {
-            continue;
-        };
-        let Some((_, types, nullable)) = joins.get_mut(&id) else {
-            continue;
-        };
-        let ty = match stmt {
-            Statement::Assign {
-                rhs:
-                    Value::Constant(Constant {
-                        value: ConstantValue::Integer { value: 0, ty: "L" },
-                    }),
-                ..
-            } => {
-                *nullable = true;
-                continue;
-            }
-            Statement::Assign {
-                rhs: Value::Invoke(call),
-                ..
-            } if call.method.name == "<init>" => value_type(&call.base, graph),
-            Statement::Assign { rhs, .. } => value_type(rhs, graph),
-            _ => None,
-        };
-        if let Some(t) = ty.filter(|t| t.starts_with('L') && t.ends_with(';')) {
-            types.insert(t);
-        } else {
-            joins.remove(&id);
-        }
-    }
-    for (id, (ty, types, nullable)) in joins {
-        if ((ty == "Ljava/lang/Object;" && types.len() > 1)
-            || (nullable && types.len() == 1 && types.contains(ty.as_str())))
-            && let Some(info) = graph.variables.get_mut(id)
-        {
-            info.ty = Some(Cow::Owned(ty));
-        }
-    }
-}
+mod reference_join;
 
 // A cache hit may yield Object (including a sentinel) and a miss a concrete
 // instance. The later check-cast must not narrow the pre-check local.
@@ -854,75 +762,6 @@ fn refresh_primitive_moves(graph: &mut Graph) {
     }
 }
 
-// A register shared by sibling implementations must not inherit the first
-// branch's concrete type. For non-return uses, require an incoming value of
-// the declared result type and a consumer accepting that exact type.
-fn widen_return_joins(graph: &mut Graph, result: &str) {
-    if !result.starts_with('L') {
-        return;
-    }
-    let statements = || graph.rpo.iter().flat_map(|&n| &graph.nodes[n].statements);
-    let mut candidates = HashMap::new();
-    for stmt in statements() {
-        if let Statement::Return(Some(Value::Variable(id))) = stmt
-            && !graph.variables.is_declared(*id)
-            && let Some(ty) = graph.variables.get(*id).and_then(|v| v.ty.as_deref())
-            && ty.starts_with('L') && ty != result
-        {
-            candidates.insert(*id, (HashSet::new(), false));
-        }
-    }
-    if candidates.is_empty() {
-        return;
-    }
-    let mut uses = Vec::new();
-    for stmt in statements() {
-        if matches!(stmt, Statement::Return(Some(Value::Variable(_)))) {
-            continue;
-        }
-        stmt.collect_used_variables_vec(&mut uses);
-        for &id in &uses {
-            let Some((_, extra)) = candidates.get_mut(&id) else { continue };
-            let direct = Value::Variable(id);
-            let accepted = match stmt {
-                Statement::Condition { op: BinaryOp::Equal | BinaryOp::NotEqual,
-                    left: Value::Variable(left), right: Some(Value::Variable(right)) } => {
-                    let other = if *left == id { *right } else { *left };
-                    graph.variables.get(other).and_then(|v| v.ty.as_deref()) == Some(result)
-                }
-                Statement::Assign { rhs: Value::Invoke(call), .. } => {
-                    uses.iter().filter(|&&v| v == id).count() == 1
-                        && call.arguments.iter().zip(&call.method.parameters)
-                            .any(|(arg, ty)| *arg == direct && ty == result)
-                }
-                _ => false,
-            };
-            if accepted { *extra = true; } else { candidates.remove(&id); }
-        }
-        uses.clear();
-        if let Some(id) = stmt.defined_variable()
-            && let Some((types, _)) = candidates.get_mut(&id)
-        {
-            let ty = match stmt {
-                Statement::Assign { rhs: Value::Invoke(call), .. }
-                    if call.method.name == "<init>" => value_type(&call.base, graph),
-                Statement::Assign { rhs, .. } => value_type(rhs, graph),
-                _ => None,
-            };
-            if let Some(ty) = ty.filter(|t| t.starts_with('L')) {
-                types.insert(ty);
-            } else {
-                candidates.remove(&id);
-            }
-        }
-    }
-    for (id, (types, extra)) in candidates {
-        if types.len() > 1 && (!extra || types.contains(result))
-            && let Some(info) = graph.variables.get_mut(id) {
-            info.ty = Some(Cow::Owned(result.to_owned()));
-        }
-    }
-}
 
 fn optimize_impl<const PRESERVE_CHAINS: bool, const ENHANCED: bool>(
     graph: &mut Graph,
@@ -3438,8 +3277,28 @@ mod tests {
             ];
             if conflict { statements.push(Statement::Return(Some(Value::Variable(dst)))); }
             let mut graph = test_graph(vars, statements);
-            recover_storage_joins(&mut graph);
+            reference_join::recover(&mut graph, "V");
             let expected = if conflict { "Ljava/lang/Integer;" } else { "Ljava/lang/Object;" };
+            assert_eq!(graph.variables.get(dst).unwrap().ty.as_deref(), Some(expected));
+        }
+    }
+
+    #[test]
+    fn nullable_return_retains_the_exact_reference_type() {
+        for (declared, expected) in [
+            ("Ljava/lang/String;", "Ljava/lang/String;"),
+            ("Ljava/lang/Number;", "Ljava/lang/Object;"),
+        ] {
+            let mut vars = VariableTable::default();
+            let dst = vars.register(0);
+            vars.get_mut(dst).unwrap().ty = Some(Cow::Borrowed("Ljava/lang/Object;"));
+            let assign = |rhs| Statement::Assign { lhs: Some(dst), rhs, kind: AssignKind::Normal };
+            let mut graph = test_graph(vars, vec![
+                assign(Value::NewInstance { ty: "Ljava/lang/String;".into() }),
+                assign(Value::Constant(Constant { value: ConstantValue::Integer { value: 0, ty: "L" } })),
+                Statement::Return(Some(Value::Variable(dst))),
+            ]);
+            reference_join::recover(&mut graph, declared);
             assert_eq!(graph.variables.get(dst).unwrap().ty.as_deref(), Some(expected));
         }
     }

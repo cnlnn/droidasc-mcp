@@ -4,6 +4,7 @@ use std::sync::Mutex;
 
 static USED: Mutex<u64> = Mutex::new(0);
 
+#[derive(Default)]
 pub struct Reservation(u64);
 
 pub fn used() -> u64 {
@@ -22,6 +23,12 @@ pub fn reserve(bytes: u64) -> Result<Reservation> {
 }
 
 impl Reservation {
+    pub fn grow(&mut self, bytes: u64) -> Result<()> {
+        let mut extra = reserve(bytes)?;
+        self.0 += std::mem::take(&mut extra.0);
+        Ok(())
+    }
+
     pub fn check(&self, size: u64) -> Result<()> {
         ensure!(self.0 == size, "input size changed");
         Ok(())

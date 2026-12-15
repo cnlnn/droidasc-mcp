@@ -1,4 +1,5 @@
 //! Physical JVM entries. Never load the class or resolve a host classpath.
+pub(crate) mod archives;
 pub(crate) mod index;
 mod relations;
 use crate::artifact::{Artifact, Snapshot};
@@ -81,6 +82,7 @@ impl<'a> Pool<'a> {
                     Constant::Text(r.take(size)?)
                 }
                 7 => Constant::Class(r.word()?),
+                15 => Constant::Pair(15, u16::from(r.take(1)?[0]), r.word()?),
                 tag @ (9..=12 | 18) => Constant::Pair(tag, r.word()?, r.word()?),
                 tag => {
                     let size = match tag {
@@ -91,7 +93,6 @@ impl<'a> Pool<'a> {
                             8
                         }
                         8 | 16 | 19 | 20 => 2,
-                        15 => 3,
                         _ => bail!("unknown class constant tag {tag}"),
                     };
                     r.take(size)?;
@@ -223,83 +224,6 @@ fn logical_entry(member: &str) -> (Option<u32>, &str) {
 }
 
 impl Artifact {
-    /// Enumerate physical classes, not a classloader's choice of release.
-    pub fn jvm_classes(&mut self, prefix: &str, offset: usize, limit: usize) -> Result<Value> {
-        ensure!(limit > 0, "limit must be positive");
-        let Snapshot::Archive(zip) = &mut self.snapshot else {
-            bail!("expected JAR or AAR")
-        };
-        let mut items = vec![];
-        let mut total = 0;
-        let mut skipped = vec![];
-        let mut remaining = self.max;
-        let mut visit = |container: Option<&str>, member: &str, size: u64| {
-            let (release, logical) = logical_entry(member);
-            let Some(internal) = logical.strip_suffix(".class") else {
-                return;
-            };
-            let name = internal.replace('/', ".");
-            if !name.starts_with(prefix) && !internal.starts_with(prefix) {
-                return;
-            }
-            if total >= offset && items.len() < limit {
-                let path = match container {
-                    Some(jar) => format!("{jar}!/{member}"),
-                    None => member.to_owned(),
-                };
-                let mut row = json!({"path":path, "class_entry":member, "container_entry":container,
-                    "class_name":name, "class_size_bytes":size});
-                if let Some(version) = release {
-                    row["jvm_release"] = json!(version);
-                }
-                items.push(row);
-            }
-            total += 1;
-        };
-        for member in &self.members {
-            if !member.is_file {
-                continue;
-            }
-            let path = member.path.as_str();
-            if path.ends_with(".class") {
-                visit(None, path, member.size);
-            } else if path.to_ascii_lowercase().ends_with(".jar") {
-                let mut tmp = tempfile::tempfile()?;
-                remaining -= read_entry(zip, path, remaining, &mut tmp)?;
-                tmp.rewind()?;
-                let mut jar = match ZipArchive::new(tmp) {
-                    Ok(jar) => jar,
-                    Err(zip::result::ZipError::InvalidArchive(_)) => {
-                        skipped.push(path);
-                        continue;
-                    }
-                    Err(e) => return Err(e.into()),
-                };
-                for i in 0..jar.len() {
-                    let file = jar.by_index_raw(i)?;
-                    if !file.is_file() || !file.name().ends_with(".class") {
-                        continue;
-                    }
-                    // Never advertise a selector that resolves to a different origin.
-                    ensure!(
-                        !path.contains("!/")
-                            && zip
-                                .index_for_name(&format!("{path}!/{}", file.name()))
-                                .is_none(),
-                        "ambiguous physical nested class path"
-                    );
-                    visit(Some(path), file.name(), file.size());
-                }
-            }
-        }
-        let end = offset + items.len();
-        Ok(
-            json!({"artifact_sha256":self.digest,"items":items,"offset":offset,
-            "total":total,"next_offset":(end<total).then_some(end),
-            "name_source":"entry_path", "skipped_non_zip_jars":skipped}),
-        )
-    }
-
     pub fn jvm_outline(&mut self, path: &str) -> Result<Value> {
         Ok(self.jvm_class(path)?.0)
     }
@@ -320,11 +244,12 @@ impl Artifact {
                 jar.to_ascii_lowercase().ends_with(".jar"),
                 "expected nested JAR"
             );
-            let mut tmp = tempfile::tempfile()?;
-            let size = read_entry(zip, jar, self.max, &mut tmp)?;
-            tmp.rewind()?;
-            let mut nested = ZipArchive::new(tmp)?;
-            read_entry(&mut nested, member, self.max - size, &mut bytes)?;
+            let mut budget = self.max;
+            let nested = self
+                .jvm_archives
+                .open(zip, jar, &mut budget)?
+                .context("invalid nested JAR")?;
+            read_entry(nested, member, budget, &mut bytes)?;
             (Some(jar), member)
         };
         let mut out = outline(&bytes)?;

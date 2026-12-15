@@ -152,6 +152,7 @@ fn adapter(dex: &DexFile<'_>, host: &str, owner: &str, name: &str) -> Option<Sou
         _ => return None,
     }
     let mut result = SourceOutput::default();
+    result.projections.insert("singleton");
     let interface = java(dex.type_descriptor(*interface).ok()?);
     result.source.push_str(&format!(
         "\n    // DEX singleton: {owner}->INSTANCE\n    private static final {interface} {name} = "

@@ -42,6 +42,16 @@ try {
     assert.equal(nextCache.hit, firstCache.stored);
     const classes=await call("search_symbols",{analysis_id,kind:"class",query:"Probe"});
     assert(classes.items.some(c=>c.class_name===probe));
+    const literal = {analysis_id,kind:"method",query:"mArKeR",match_mode:"exact",limit:1};
+    const mixed = await call("search_symbols",literal);
+    assert.equal(mixed.total,2);
+    assert.equal(mixed.query_cache.hit,false);
+    const more = await call("search_symbols",{...literal,cursor:mixed.next_cursor});
+    assert.equal(more.query_cache.hit,true);
+    assert.notDeepEqual(mixed.items,more.items);
+    assert.equal((await call("search_symbols",{...literal,case_sensitive:true})).total,0);
+    assert.equal((await call("search_symbols",{...literal,match_mode:"prefix",query:"mArk"})).total,2);
+    assert((await rpc("tools/call",{name:"search_symbols",arguments:{...literal,cursor:mixed.next_cursor,case_sensitive:true}})).isError);
     const source=await call("export_sources",{analysis_id,class_name:probe,limit:51});
     assert.equal(source.next_offset,51);
     const diagnostics=await call("get_decompilation_diagnostics",{analysis_id,class_name:probe});
@@ -49,6 +59,9 @@ try {
     assert.equal(diagnostics.compiled,null);
     const found=await call("search_source",{analysis_id,class_name:probe,query:"marker"});
     assert(found.items.some(row=>row.text.includes("marker")));
+    const reuse=await call("search_source",{analysis_id,class_name:probe,query:"marker",include_diagnostics:true});
+    assert.equal(reuse.query_cache.hit,true);
+    assert.deepEqual(reuse.diagnostics.projections,diagnostics.projections);
     assert.equal(incoming.sha256,sha256);
     assert.equal(incoming.runtime_target_resolution,"not_performed");
     assert.equal(incoming.offset_unit,"code_units_from_method_start");

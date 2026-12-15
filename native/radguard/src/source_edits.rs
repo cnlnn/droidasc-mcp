@@ -7,6 +7,7 @@ impl SourceOutput {
     pub fn edited(&self, mut edits: Vec<(Range<usize>, String)>) -> Option<Self> {
         edits.sort_by_key(|(r, _)| (r.start, r.end));
         let mut result = Self::default();
+        result.projections.clone_from(&self.projections);
         let mut pos = 0;
         let mut deltas = Vec::new();
         for (r, text) in &edits {
@@ -51,6 +52,7 @@ mod tests {
     #[test]
     fn utf8_and_link_boundaries() {
         let input = SourceOutput {
+            projections: ["exact_calls"].into_iter().collect(),
             source: "é.foo()".into(),
             member_references: vec![MemberReference {
                 start: 3,
@@ -66,6 +68,7 @@ mod tests {
         let out = input
             .edited(vec![(3..6, "č".into()), (0..0, "  ".into())])
             .unwrap();
+        assert_eq!(input.projections, out.projections);
         let r = &out.member_references[0];
         assert_eq!(&out.source[r.start..r.end], "č");
         assert!(input.edited(vec![(4..5, String::new())]).is_none());

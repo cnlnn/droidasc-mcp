@@ -22,8 +22,9 @@ native/target/release/droidasc-native
 | 环境变量 | 默认值 | 限制范围 |
 | --- | ---: | --- |
 | `DROIDASC_MCP_MAX_APK_BYTES` | 2 GiB | 输入文件大小和各个 DEX 的累计大小 |
-| `DROIDASC_MCP_MAX_DEX_SESSION_BYTES` | 4 GiB | 单个工作进程的快照、DEX 缓存、引用结果和 JVM 临时文件 |
+| `DROIDASC_MCP_MAX_DEX_SESSION_BYTES` | 4 GiB | 单个工作进程的快照、DEX 缓存、嵌套 JAR、JVM 关系记录、查询缓存及临时类文件共用的预算 |
 | `DROIDASC_MCP_TIMEOUT_SECONDS` | 120 | 单次请求的超时秒数 |
+| `DROIDASC_MCP_JAVA_TIMEOUT_SECONDS` | 请求超时 | 可单独缩短 Java 子进程时限，包含读取输出和等待退出 |
 | `DROIDASC_MCP_MAX_WORKER_MEMORY_BYTES` | 2 GiB | Linux 工作进程的虚拟地址空间 |
 
 `server_status` 中的 `private_bytes` 统计私有文件的字节数，不能用它估算进程的常驻内存。
@@ -52,7 +53,13 @@ native/target/release/droidasc-native
 {"analysis_id":"1","domain":"jvm","method_descriptor":"Lorg/example/Widget;->draw(I)V","direction":"both","depth":2}
 ```
 
-JVM 关系记录字节码偏移和指令中的符号目标，不代表运行时分派。反向引用包含各个物理版本。跨类目标有多个定义时不继续展开，未解析的 `invokedynamic` 单独计数。JVM 类型引用目前只统计字段和方法指令中的所属类。
+JVM 调用图默认按 `exact` 返回指令中的符号目标。设置 `resolution_mode: "candidates"` 后，虚方法和接口调用会附上可能的实现路径，出向图首页还会单列 LambdaMetafactory 的实现句柄。这些信息不代表运行时分派。JVM 类型引用目前只统计字段和方法指令中的所属类。
+
+JVM 符号、引用、继承和调用图查询支持 `jvm_release`。例如传入 17 时，每个 JAR 独立选择不高于 17 的最高版本。这是按物理条目筛选，不模拟 JVM 读取清单加载类。不指定版本时清单保留所有版本；用路径选中多版本类的图或继承起点时，按起点版本筛选，基础版本按 8 处理。格式无效的内嵌 JAR 列入 `skipped_non_zip_jars`，CRC 错误或路径冲突仍会终止查询。
+
+`search_symbols` 默认不区分大小写，按包含关系匹配。可设置 `case_sensitive: true`，或将 `match_mode` 改成 `prefix`、`exact`。完整描述符始终精确匹配。每个句柄可复用最近一次符号查询和源码行查询的结果。原有 `apk_*` 工具的匹配规则不变。
+
+`search_source` 和 `export_sources` 可传 `include_diagnostics: true` 查看引擎实际使用的源码转换，不依靠扫描注释判断。
 
 `search_source` 按 `query` 字面值匹配源码行，用 `class_name` 指定 DEX 类或用 `path` 指定 JVM 类。用 `next_offset` 翻页。省略类选择器时，可从 `class_offset: 0` 开始，读完当前类后按 `next_class_offset` 继续。`get_decompilation_diagnostics` 报告源码中的回退标记，不代表编译结果。
 

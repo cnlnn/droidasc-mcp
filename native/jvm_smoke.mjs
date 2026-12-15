@@ -66,7 +66,22 @@ async function verify() {
             const target = {analysis_id, class_name:"example.handoff.Variant"};
             await call("get_class_hierarchy", target, true);
             const hierarchy = await call("get_class_hierarchy", {...target, path:prefix+v11});
+            const indexed = (await call("server_status", {})).private_bytes;
+            assert(indexed > readFileSync(path).length);
+            const callers = {analysis_id, method_descriptor:"Lexample/handoff/Variant;->marker()Ljava/lang/String;",direction:"callers"};
+            for (const entry of [base,v11]) {
+                const incoming = await call("get_call_graph",{...callers,path:prefix+entry});
+                assert.deepEqual(incoming.items.map(e=>e.path),[prefix+entry]);
+            }
+            assert.equal((await call("server_status", {})).private_bytes,indexed);
             assert.deepEqual(hierarchy.physical_definitions.sort(), [prefix+base,prefix+v11].sort());
+            for (const [release,entry] of [[8,base],[10,base],[11,v11],[25,v11]]) {
+                const h=await call("get_class_hierarchy",{...target,jvm_release:release});
+                assert.equal(h.path,prefix+entry);
+                const symbols=await call("search_symbols",{analysis_id,kind:"method",query:"MaRkEr",jvm_release:release});
+                assert.deepEqual(symbols.items.map(s=>s.path).sort(),[prefix+entry,prefix+inner].sort());
+            }
+            await call("get_class_hierarchy",{...target,path:prefix+base,jvm_release:11},true);
             const add = {analysis_id, method_descriptor:"Lexample/handoff/Variant;->add(I)I"};
             await call("get_call_graph", add, true);
             assert.equal((await call("get_call_graph", {...add,path:prefix+base})).total,0);
@@ -74,10 +89,13 @@ async function verify() {
             const fields = await call("find_references",{analysis_id,kind:"field",descriptor:"Lexample/handoff/Variant;->count:I"});
             assert.deepEqual(fields.items.map(e=>e.opcode).sort(),["getfield","putfield"]);
             assert(fields.items.every(e=>e.path===prefix+base));
+            assert.equal((await call("find_references",{analysis_id,kind:"field",descriptor:"Lexample/handoff/Variant;->count:I",jvm_release:11})).total,0);
             const query={analysis_id,kind:"method",query:"marker",limit:1};
             const first=await call("search_symbols",query);
             assert.equal(first.total,3);
             const second=await call("search_symbols",{...query,cursor:first.next_cursor});
+            assert.equal(second.query_cache.hit,true);
+            await call("search_symbols",{...query,cursor:first.next_cursor,jvm_release:11},true);
             assert.notEqual(second.items[0].path,first.items[0].path);
             await call("search_symbols",{...query,query:"add",cursor:first.next_cursor},true);
             for (const entry of listing) {
@@ -104,6 +122,7 @@ async function verify() {
             }
             await call("apk_get_jvm_class_outline", { analysis_id, path: prefix + "absent.class" }, true);
             await call("close_artifact", { analysis_id });
+            assert.equal((await call("server_status", {})).private_bytes,0);
         }
         console.log("PASS six JAR/AAR JVM physical selections against javap, missing entries rejected");
     } finally {

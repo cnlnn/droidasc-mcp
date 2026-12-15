@@ -40,6 +40,7 @@ impl MethodWriter<'_> {
         self.write(&format!("new {}() {{\n", self.format_descriptor(parent)));
         self.indentation += 4;
         self.write_indent();
+        self.output.projections.insert("private_forwarder");
         self.write("/* Java only: anonymous projection of private forwarding class */\n");
         self.write_indent();
         self.write(&format!(

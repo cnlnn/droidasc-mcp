@@ -173,6 +173,7 @@ impl MethodWriter<'_> {
             {
                 // A Java 17 switch expression provides a block without a helper
                 // call frame (Kotlin constructs null diagnostics from the stack).
+                self.output.projections.insert("pre_super_check");
                 self.write("switch (0) { /* Java only: checks before super */\n");
                 self.indentation += 4;
                 self.write_indent();

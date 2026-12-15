@@ -333,6 +333,7 @@ pub(super) fn rewrite(
         SourceOutput {
             source: layout.source,
             member_references: links,
+            projections: output.projections.clone(),
         },
         inline_start,
         inline_end,

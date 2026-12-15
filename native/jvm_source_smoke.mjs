@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -111,6 +111,30 @@ try {
     execFileSync(jdkTool("jar"), ["cf", "lib.aar", "classes.jar"], { cwd: tmp });
     await verify({}, /backend_unavailable/);
     await verify({ [jarKey]: jar, DROIDASC_MCP_MAX_OUTPUT_BYTES: "8" }, /output exceeds/);
+    if (jdk === resolve(compiler)) {
+        // Closing stdout is not proof of exit. The worker must reap the JVM
+        // before returning the timeout and still answer the outline request.
+        const slow = join(tmp, "slow.jar");
+        writeFileSync(join(tmp, "Slow.java"), `
+import java.io.File;
+import java.nio.file.Files;
+class Slow {
+    public static void main(String[] args) throws Exception {
+        File jar = new File(Slow.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        String pid = java.lang.management.ManagementFactory.getRuntimeMXBean().getName().split("@")[0];
+        Files.write(jar.toPath().resolveSibling("slow.pid"), pid.getBytes("UTF-8"));
+        System.out.close();
+        Thread.sleep(60000);
+    }
+}`);
+        execFileSync(jdkTool("javac"), ["--release", "8", "Slow.java"], { cwd: tmp });
+        execFileSync(jdkTool("jar"), ["cfe", slow, "Slow", "Slow.class"], { cwd: tmp });
+        await verify({ [jarKey]: slow, DROIDASC_MCP_JAVA_TIMEOUT_SECONDS: "3" }, /deadline exceeded/);
+        const pid = Number(readFileSync(join(tmp, "slow.pid"), "utf8"));
+        assert(Number.isSafeInteger(pid) && pid > 1);
+        assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
+        console.log("PASS JVM deadline, exit reaping and worker reuse");
+    }
     copyFileSync(jar, privateJar);
     await verify({ [jarKey]: privateJar });
     console.log("PASS", backend, "JAR/AAR, six selections, page reconstruction, missing backend, output budget");
