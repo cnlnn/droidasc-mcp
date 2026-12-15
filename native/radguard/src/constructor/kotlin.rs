@@ -70,10 +70,25 @@ pub(crate) fn checked_prefix(dex: &DexFile<'_>, owner: &str, graph: &Graph) -> O
             && dex.class_superclass(dex.class(owner)?).ok()?? == m.class
             && !call.arguments.is_empty()
             && call.arguments.len() == m.parameters.len()
-            && call.arguments.iter().all(parameter)
+            && call
+                .arguments
+                .iter()
+                .all(|arg| parameter(arg) || matches!(arg, Value::Constant(_)))
             && m.parameters[0].starts_with(['L', '['])
         {
             return Some(pos);
+        }
+        // R8 can lower an unused null check to Object.getClass(). Keep the
+        // actual call and its position; it may guard a different parameter.
+        if call.kind == InvokeKind::Virtual
+            && m.class == OBJECT
+            && m.name == "getClass"
+            && m.return_type == "Ljava/lang/Class;"
+            && m.parameters.is_empty()
+            && call.arguments.is_empty()
+            && parameter(&call.base)
+        {
+            continue;
         }
         if !parameter(checked_parameter(call)?) {
             return None;

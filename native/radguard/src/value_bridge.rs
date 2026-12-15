@@ -46,6 +46,12 @@ pub struct Bridges {
 }
 
 impl Bridges {
+    pub fn collect_exact(&mut self, dex: &DexFile<'_>, owner: &str) {
+        if let Some(class) = dex.class(owner) {
+            self.external.collect(dex, class, owner);
+        }
+    }
+
     pub fn record_throws(&mut self, dex:&DexFile<'_>, owner:&str, name:&str, proto:&str) {
         let Some(class)=dex.class(owner) else{return};
         let Some(method)=class.virtual_methods.iter().find(|m|

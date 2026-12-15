@@ -4,14 +4,18 @@
 //! Only a complete physical class can own these source-only methods.
 use crate::dex::{ClassDef, DexFile, EncodedAnnotation, EncodedMethod};
 use crate::ir::{InvokeExpression, InvokeKind, MethodReference, Value};
-use crate::recovery::{Access, exact_method};
+use crate::recovery::Access;
 use crate::types::{descriptor_to_java, java_identifier};
 use crate::writer::escape_java_string;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write;
 
 #[derive(Default)]
-pub(crate) struct ExactCalls(BTreeMap<Slot, Target>);
+pub(crate) struct ExactCalls {
+    targets: BTreeMap<Slot, Target>,
+    scanned: HashSet<String>,
+    local: External,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Slot {
@@ -43,10 +47,7 @@ impl Declaration {
         annotations: &HashMap<u32, Vec<EncodedAnnotation>>,
     ) -> Option<Self> {
         let m = dex.method(member.method_idx).ok()?;
-        if member.code_off == 0
-            || class.access_flags & 0x200 != 0
-            || (member.access_flags & 0x1000 == 0 && !m.name.contains('-'))
-        {
+        if member.code_off == 0 || class.access_flags & 0x200 != 0 || m.name == "<clinit>" {
             return None;
         }
         let list = annotations
@@ -69,16 +70,43 @@ pub(crate) struct External(HashMap<String, Option<Declaration>>);
 
 impl External {
     pub(crate) fn collect(&mut self, dex: &DexFile<'_>, class: &ClassDef, owner: &str) {
+        self.index(dex, class, owner, false);
+    }
+
+    fn index(&mut self, dex: &DexFile<'_>, class: &ClassDef, owner: &str, local: bool) {
+        // DEX can overload by return type alone. javac cannot select either
+        // static method even when the surrounding expression fixes the type.
+        let mut signatures = HashSet::new();
+        let mut ambiguous = HashSet::new();
+        for member in &class.direct_methods {
+            if member.access_flags & 0x104a != 8 {
+                continue;
+            }
+            if let Ok(m) = dex.method(member.method_idx) {
+                let key = (m.name, m.parameter_type_indices);
+                if !signatures.insert(key) {
+                    ambiguous.insert(key);
+                }
+            }
+        }
         let mut annotations = None;
         for member in class.methods() {
             let Ok(m) = dex.method(member.method_idx) else {
                 continue;
             };
-            if m.class != owner || !candidate(m.name) {
+            let collision = member.access_flags & 8 != 0
+                && ambiguous.contains(&(m.name, m.parameter_type_indices));
+            if m.class != owner
+                || !(collision || member.access_flags & 0x1000 != 0 || m.name.contains('-'))
+            {
                 continue;
             }
             let key = format!("{owner}->{}{}", m.name, m.descriptor);
-            let slot = Slot::External(self.0.len());
+            let slot = if local {
+                Slot::Local(member.method_idx)
+            } else {
+                Slot::External(self.0.len())
+            };
             self.0
                 .entry(key)
                 .and_modify(|entry| *entry = None)
@@ -136,7 +164,6 @@ impl ExactCalls {
         let m = &call.method;
         if host == m.class
             || call.arguments.len() != m.parameters.len()
-            || !candidate(&m.name)
             || !m.name.is_ascii()
             || !spellable(&m.class)
             || !spellable(&m.return_type)
@@ -144,55 +171,52 @@ impl ExactCalls {
         {
             return None;
         }
+        // A constructor handle allocates a new object. It cannot initialize
+        // an existing receiver, including a super(...) or this(...) call.
+        let constructor = m.name == "<init>";
         let receiver = match (&call.kind, &call.base) {
-            (InvokeKind::Static, Value::BaseClass { .. }) => false,
-            (InvokeKind::Virtual, _) => true,
+            (InvokeKind::Direct, Value::NewInstance { ty })
+                if constructor && ty == &m.class && m.return_type == "V" =>
+            {
+                false
+            }
+            (InvokeKind::Static, Value::BaseClass { .. }) if !m.name.starts_with('<') => false,
+            (InvokeKind::Virtual, _) if candidate(&m.name) => true,
             _ => return None,
         };
-        let local;
         let declaration = if let Some(class) = dex.class(&m.class) {
-            let methods = if receiver {
-                &class.virtual_methods
-            } else {
-                &class.direct_methods
-            };
-            let member = exact_method(dex, methods, m)?;
-            let slot = Slot::Local(member.method_idx);
-            if self.0.contains_key(&slot) {
-                return Some(prefix(slot));
+            if !self.scanned.contains(&m.class) {
+                self.local.index(dex, class, &m.class, true);
+                self.scanned.insert(m.class.clone());
             }
-            local = Declaration::resolve(
-                dex,
-                class,
-                member,
-                slot,
-                &dex.method_annotations(class).ok()?,
-            )?;
-            &local
+            self.local.lookup(m)?
         } else {
             bridges?.external.lookup(m)?
         };
         let access = Access::between(dex, host, &m.class, None);
         if !access.visible(declaration.owner_flags)
             || !access.visible(declaration.flags)
-            || (declaration.flags & 8 != 0) == receiver
+            || (declaration.flags & 8 != 0) != (!receiver && !constructor)
+            || (constructor && declaration.owner_flags & 0x4400 != 0)
         {
             return None;
         }
-        self.0.entry(declaration.slot).or_insert_with(|| Target {
-            method: m.clone(),
-            receiver,
-            exceptions: declaration.exceptions.clone(),
-        });
+        self.targets
+            .entry(declaration.slot)
+            .or_insert_with(|| Target {
+                method: m.clone(),
+                receiver,
+                exceptions: declaration.exceptions.clone(),
+            });
         Some(prefix(declaration.slot))
     }
 
     pub(crate) fn emit(self, out: &mut String) {
-        if self.0.is_empty() {
+        if self.targets.is_empty() {
             return;
         }
-        if self.0.values().any(|target| {
-            target.method.name.contains('-')
+        if self.targets.values().any(|target| {
+            (target.method.name.contains('-') || !candidate(&target.method.name))
                 && !crate::access_bridge::is_accessor(&target.method.name)
         }) {
             out.push_str("\n    // Java only: exact DEX calls to hidden or mangled methods.\n");
@@ -208,11 +232,16 @@ impl ExactCalls {
                 receiver,
                 mut exceptions,
             },
-        ) in self.0
+        ) in self.targets
         {
             let name = format!("{}{}", prefix(index), java_identifier(&m.name));
             let owner = descriptor_to_java(&m.class);
-            let result = descriptor_to_java(&m.return_type);
+            let constructor = m.name == "<init>";
+            let result = if constructor {
+                owner.clone()
+            } else {
+                descriptor_to_java(&m.return_type)
+            };
             let params = m
                 .parameters
                 .iter()
@@ -224,18 +253,23 @@ impl ExactCalls {
                 formals.push(format!("{owner} receiver"));
                 args.push("receiver".to_owned());
             }
-            let mut types = vec![format!("{result}.class")];
+            let mut types = vec![format!("{}.class", descriptor_to_java(&m.return_type))];
             for (i, ty) in params.iter().enumerate() {
                 formals.push(format!("{ty} a{i}"));
                 args.push(format!("a{i}"));
                 types.push(format!("{ty}.class"));
             }
-            let lookup = if receiver {
-                "findVirtual"
+            let lookup = if constructor {
+                format!("findConstructor({owner}.class,")
             } else {
-                "findStatic"
+                let kind = if receiver {
+                    "findVirtual"
+                } else {
+                    "findStatic"
+                };
+                format!("{kind}({owner}.class, {},", escape_java_string(&m.name))
             };
-            let ret = if m.return_type == "V" {
+            let ret = if !constructor && m.return_type == "V" {
                 String::new()
             } else {
                 format!("return ({result}) ")
@@ -248,12 +282,7 @@ impl ExactCalls {
             writeln!(out, "    private static <E extends java.lang.Throwable> {result} {name}({}) throws {} {{", formals.join(", "), exceptions.join(", ")).unwrap();
             writeln!(out, "        try {{").unwrap();
             writeln!(out, "            java.lang.invoke.MethodHandle target = java.lang.invoke.MethodHandles.lookup()").unwrap();
-            writeln!(
-                out,
-                "                .{lookup}({owner}.class, {},",
-                escape_java_string(&m.name)
-            )
-            .unwrap();
+            writeln!(out, "                .{lookup}").unwrap();
             writeln!(
                 out,
                 "                    java.lang.invoke.MethodType.methodType({}));",
@@ -306,7 +335,7 @@ mod tests {
         assert!(external.lookup(&method).is_none());
         method.return_type = "I".into();
         let mut calls = ExactCalls::default();
-        calls.0.insert(
+        calls.targets.insert(
             slot,
             Target {
                 method,

@@ -51,7 +51,8 @@ try {
     const {source}=JSON.parse(execFileSync(resolve(process.argv[2]),[dex,"Lfixture/Host;"],{env:fixtureEnv(dir)}));
     assert.match(source,/return p\d+\.length\(\);/);
     assert.match(source,/return java\.util\.Locale\.Category\.DISPLAY;/);
-    assert.match(source,/Helper\$\$ExternalSyntheticApiModelOutline0\.reverse\(/);
+    assert.match(source,/\.findStatic\(fixture\.Helper\$\$ExternalSyntheticApiModelOutline0\.class, "reverse",/);
+    assert.match(source,/return \$dex\$invoke\d+\$reverse\(p1, p2\);/);
     const companion="Lfixture/Observer$-CC;";
     writeFileSync(join(dir,"Intrinsics.smali"),`.class public Lkotlin/jvm/internal/Intrinsics;
 .super Ljava/lang/Object;
@@ -200,7 +201,10 @@ class Check implements Reader {
 }`);
         run("javac","--release","8","-proc:none","-d",".","Defaults.java","Read.java","Check.java");
         run("java","-cp",".","fixture.Check");
-        assert.equal((await get("Lfixture/Host;")).source,source);
+        const split=(await get("Lfixture/Host;")).source;
+        assert.match(split,/\$dex\$invokex\d+\$reverse/);
+        const normalize=s=>s.replace(/\$dex\$invokex?\d+\$reverse/g,"reverse");
+        assert.equal(normalize(split),normalize(source));
         const action=(await get("Lfixture/Action;")).source;
         assert.match(action,/Intrinsics\.checkNotNullParameter\(p1, "item"\);/);
         assert.match(action,/\$default\$action\(p0, p1\);/);

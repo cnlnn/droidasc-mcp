@@ -872,7 +872,7 @@ public class CheckLocal {
         expectCalc(render(split,join(root,"multi.zip")).source,"Split");
         expectSend(render(leaf,join(root,"multi.zip")).source,"Leaf");
         const updates=render("UpdatesUser").source;
-        assert(render("ActiveUser").source.includes("sample.Active.$dex$constructor"));
+        assert(render("ActiveUser").source.includes('.findStatic(sample.Active.class, "constructor-impl",'));
         assert(!updates.includes("Updates."),updates);
         put("UpdatesUser.java",updates);
         put("Target.java",render("Target").source);

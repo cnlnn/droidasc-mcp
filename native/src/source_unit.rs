@@ -94,7 +94,7 @@ fn calls(
     method: &radguard::dex::EncodedMethod,
 ) -> Result<Vec<(String, String, String)>> {
     let mut targets = Vec::new();
-    for_each_call(dex, method, |owner, name, proto, _| {
+    for_each_call(dex, method, |owner, name, proto, _, _| {
         targets.push((owner.into(), name.into(), proto.into()));
     })?;
     Ok(targets)
@@ -103,7 +103,7 @@ fn calls(
 fn for_each_call(
     dex: &DexFile<'_>,
     method: &radguard::dex::EncodedMethod,
-    mut visit: impl FnMut(&str, &str, &str, bool),
+    mut visit: impl FnMut(&str, &str, &str, bool, bool),
 ) -> Result<()> {
     if let Some(body) = dex.code(method)? {
         // A library-specific catch may outlive the callee's DEX Throws
@@ -122,7 +122,8 @@ fn for_each_call(
                 count!=0 && body.tries.get(count-1).is_some_and(|t|
                     pc-t.start_addr<u32::from(t.insn_count) && typed.contains(&u32::from(t.handler_off)))
             };
-            visit(m.class, m.name, m.descriptor, guarded);
+            let static_or_init = matches!(op.opcode, 0x71 | 0x77) || m.name == "<init>";
+            visit(m.class, m.name, m.descriptor, guarded, static_or_init);
         }
     }
     Ok(())

@@ -206,6 +206,22 @@ impl MethodWriter<'_> {
         if self.write_host_callback(argument, ty).is_some() {
             return;
         }
+        // Unlike assignment, Java invocation conversion does not narrow int
+        // literals. An uncast literal can silently select the int overload.
+        if self.enhanced
+            && matches!(ty.as_str(), "B" | "S" | "C")
+            && matches!(
+                argument,
+                Value::Constant(Constant {
+                    value: ConstantValue::Integer {
+                        ty: "B" | "S" | "I",
+                        ..
+                    }
+                })
+            )
+        {
+            self.write(&format!("({}) ", self.format_descriptor(ty)));
+        }
         // Cast ambiguous reference arguments to their original DEX parameter
         // type. File filters can implement both sibling interfaces.
         let ambiguous_filter = method.class == "Ljava/io/File;"

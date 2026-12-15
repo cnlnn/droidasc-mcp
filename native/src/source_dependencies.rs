@@ -10,6 +10,7 @@ struct ClassNeeds {
     delegate_parent: bool,
     hierarchy: bool,
     bridge: bool,
+    exact: bool,
     masks: BTreeSet<Signature>,
     guarded: BTreeSet<Signature>,
 }
@@ -70,7 +71,7 @@ impl Requests {
                     continue;
                 }
             }
-            for_each_call(dex, method, |owner, name, proto, guarded| {
+            for_each_call(dex, method, |owner, name, proto, guarded, static_or_init| {
                 if name == "<init>" {
                     if proto.ends_with("-IA;)V")
                         && let Some(adapter) = dex.class(owner)
@@ -91,10 +92,12 @@ impl Requests {
                     }
                 }
                 let bridge = radguard::value_bridge::is_candidate(owner, name, proto);
-                if (bridge || guarded)
+                if (bridge || guarded || static_or_init)
                     && let Some(&i) = directory.get(owner)
+                    && (bridge || guarded || i != primary)
                 {
                     let request = self.class(i, owner);
+                    request.exact |= static_or_init && i != primary;
                     if guarded {
                         request.guarded.insert((name.into(), proto.into()));
                     }
@@ -161,6 +164,8 @@ pub(in super::super) fn resolve<'d>(
                 for (method, proto) in needs.masks {
                     bridges.add_mask_call(current, &name, &method, &proto);
                 }
+            } else if needs.exact {
+                bridges.collect_exact(current, &name);
             }
 
             // Only the constructor proof traverses ancestors. A missing

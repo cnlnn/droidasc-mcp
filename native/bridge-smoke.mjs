@@ -443,6 +443,60 @@ class BadCall {
     return-wide v0
 .end method`);
     }
+    put("Checked.smali",`.class public Lsample/Checked;
+.super Lsample/Parent;
+.method public constructor <init>(Ljava/lang/Object;Ljava/lang/Object;)V
+    .locals 1
+    invoke-virtual {p2}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+    invoke-virtual {p1}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+    const/4 v0, 3
+    invoke-direct {p0,p1,v0}, Lsample/Parent;-><init>(Ljava/lang/Object;B)V
+    return-void
+.end method`);
+    put("Box.smali",`.class public final Lsample/Box;
+.super Ljava/lang/Object;
+.method public synthetic constructor <init>(J)V
+    .locals 0
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    return-void
+.end method
+.method public static synthetic m(J)J
+    .locals 0
+    return-wide p0
+.end method
+.method public static choose(I)I
+    .locals 0
+    return p0
+.end method
+.method public static choose(I)J
+    .locals 2
+    int-to-long v0,p0
+    return-wide v0
+.end method
+.method public static plain(I)I
+    .locals 0
+    return p0
+.end method`);
+    put("Collision.smali",`.class public Lsample/Collision;
+.super Ljava/lang/Object;
+.method public static choose(I)J
+    .locals 2
+    invoke-static {p0}, Lsample/Box;->plain(I)I
+    move-result p0
+    invoke-static {p0}, Lsample/Box;->choose(I)J
+    move-result-wide v0
+    return-wide v0
+.end method`);
+    put("Factory.smali",`.class public Lsample/Factory;
+.super Ljava/lang/Object;
+.method public static make(J)Lsample/Box;
+    .locals 3
+    invoke-static {p0,p1}, Lsample/Box;->m(J)J
+    move-result-wide v1
+    new-instance v0, Lsample/Box;
+    invoke-direct {v0,v1,v2}, Lsample/Box;-><init>(J)V
+    return-object v0
+.end method`);
     put("VirtualOwner.smali",`.class public Lsample/VirtualOwner;
 .super Ljava/lang/Object;
 .method public synthetic lambda$send(ZI)V
@@ -473,13 +527,41 @@ class BadCall {
     const virtual=render("VirtualLink");
     assert(virtual.includes('.findVirtual(sample.VirtualOwner.class, "lambda$send",'),virtual);
     assert(virtual.includes("target.invokeExact(receiver, a0, a1);"),virtual);
+    const factory=render("Factory");
+    const checked=render("Checked");
+    assert.match(checked,/super\(switch [^]*p3\.getClass\(\);\s+p2\.getClass\(\);[^]*\(byte\) 3/,checked);
+    const collision=render("Collision");
+    assert(collision.includes('.findStatic(sample.Box.class, "choose",'),collision);
+    assert(collision.includes('methodType(long.class, int.class)'),collision);
+    assert(collision.includes('sample.Box.plain('),collision);
+    assert(factory.includes(".findConstructor(sample.Box.class,"),factory);
+    assert(factory.includes("methodType(void.class, long.class)"),factory);
+    assert(factory.includes('.findStatic(sample.Box.class, "m",'),factory);
     put("LinkCheck.java",`package sample;
+class Parent {
+    static int calls;
+    Parent(Object x, int v){throw new AssertionError();}
+    Parent(Object x, byte v){if(v!=3)throw new AssertionError();calls++;}
+}
+final class Box {
+    final long value;
+    public Box(long value){ this.value=value; }
+    public static long m(long value){ return value+2; }
+    public static long choose(int value){ return (long)value+1; }
+    public static int plain(int value){ return value; }
+}
 class VirtualOwner {
     public void lambda$send(boolean flag,int count) {}
 }
 class LinkCheck {
     public static void main(String[] args) throws Exception {
         long n = (1L << 47) + 5;
+        try {new Checked(new Object(),null);throw new AssertionError();}
+        catch(NullPointerException expected){}
+        new Checked(new Object(),new Object());
+        if(Parent.calls!=1)throw new AssertionError();
+        if(Factory.make(n).value!=n+2)throw new AssertionError();
+        if(Collision.choose(Integer.MAX_VALUE)!=2147483648L)throw new AssertionError();
         if(Linked.run(n,null)!=n+1)throw new AssertionError();
         try { Linked.run(n,new Object()); throw new AssertionError(); }
         catch(java.io.IOException failure) {
@@ -494,7 +576,7 @@ class LinkCheck {
         catch(NullPointerException expected){}
     }
 }`);
-    tool("javac","--release","17","-proc:none","-sourcepath","","-cp",".","-d",".","Linked.java","VirtualLink.java","LinkCheck.java");
+    tool("javac","--release","17","-proc:none","-sourcepath","","-cp",".","-d",".","Linked.java","VirtualLink.java","Factory.java","Collision.java","Checked.java","LinkCheck.java");
     tool("java","-cp",".","sample.LinkCheck");
     console.log("PASS javac-hidden synthetic target, wide argument, virtual dispatch, null, exception identity and access refusal");
     const dispatch=render("Dispatch");
@@ -516,7 +598,8 @@ class LinkCheck {
     assert.match(render("Forward"),/Host\.forward\(/);
     assert.match(fixed,/\.foo\s*\(/);
     assert(!fixed.includes("$default"),fixed);
-    assert.match(dynamic,/\.foo\$default\s*\(/);
+    assert.match(dynamic,/return \$dex\$invoke\d+\$foo\$default\(p1, p2, p3, null\)/);
+    assert(dynamic.includes('.findStatic(sample.Defaults.class, "foo$default",'),dynamic);
     assert.match(direct,/\.value\b/);
     assert(!direct.includes("access$000"),direct);
     assert.match(guarded,/return \$dex\$invoke\d+\$access\$001\(/);
